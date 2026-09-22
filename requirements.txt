@@ -1,0 +1,12 @@
+jupyterlab
+notebook
+ipykernel
+numpy
+pandas
+matplotlib
+seaborn
+pillow
+scipy
+scikit-learn
+openpyxl
+tqdm
