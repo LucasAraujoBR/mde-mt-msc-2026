@@ -30,11 +30,14 @@ As notas dos avaliadores humanos ainda precisam ser adicionadas ao projeto. Elas
 ├── data/
 │   ├── Lote=*/imgs/*.jpeg
 │   ├── words.csv
-│   └── words.xlsx
+│   ├── words.xlsx
+│   └── notas_sinteticas_demo.csv
 ├── docs/
 │   └── project.md
 ├── notebooks/
-│   └── 01_entendimento_dos_dados.ipynb
+│   ├── 01_entendimento_dos_dados.ipynb
+│   ├── 02_experimento_correcao.ipynb
+│   └── 03_resultados_juiz.ipynb
 ├── requirements.txt
 └── README.md
 ```
@@ -55,16 +58,42 @@ O notebook [01_entendimento_dos_dados.ipynb](notebooks/01_entendimento_dos_dados
 
 ## Como executar
 
-O ambiente virtual não faz parte do repositório. Para criar um ambiente local e executar o notebook:
+O ambiente virtual não faz parte do repositório. Para criar um ambiente local:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+No macOS com Homebrew, instale o Ollama e baixe o modelo visual leve:
+
+```bash
+brew install ollama
+ollama serve
+```
+
+Deixe `ollama serve` aberto. Em outro terminal:
+
+```bash
+ollama pull qwen3-vl:2b-instruct
+ollama list
 jupyter lab
 ```
 
-Depois, abra `notebooks/01_entendimento_dos_dados.ipynb` no Jupyter.
+O modelo ocupa cerca de 1,9 GB para download; a memória usada na inferência é maior. O Ollama deve ficar acessível somente em `127.0.0.1:11434`. Abra os notebooks em ordem no Jupyter.
+
+O procedimento completo e os resultados do piloto estão em [docs/execucao_local.md](docs/execucao_local.md).
+
+O [relatório de avanços](docs/relatorio_avancos_2026-10-12.md) reúne as decisões metodológicas, os resultados do piloto e os pontos pendentes para discussão com o orientador.
+
+O [notebook 02](notebooks/02_experimento_correcao.ipynb) prepara a comparação pareada entre correção direta da imagem e correção da transcrição produzida por uma nova chamada ao modelo. Ele abre em **modo de demonstração** com `data/notas_sinteticas_demo.csv`: 764 notas aleatórias de 0 a 10, geradas com semente 42 e marcadas como `SIMULADA_ALEATORIA`. Elas servem apenas para testar o fluxo e **não são avaliações humanas nem validam o método**.
+
+`EXECUTAR_LOCAL` já está em `True`: ao executar o notebook, ele usa o Ollama local. O piloto padrão usa 3 imagens, 2 repetições e 18 inferências; nenhuma chave de API é necessária. Chamadas bem-sucedidas da mesma configuração são reaproveitadas. O notebook registra tempo, tokens e estabilidade. O custo de API é zero; energia e hardware não são contabilizados.
+
+Para o estudo real, use `MODO_DEMONSTRACAO = False`, crie `data/notas_humanas.csv` com `lote,image_id,nota_referencia` (a coluna `nota_humana` também é aceita) e preencha a rubrica e a escala reais. Os resultados locais são gravados em `data/experiments/` e ignorados pelo Git.
+
+O [notebook 03](notebooks/03_resultados_juiz.ipynb) lê os registros do notebook 02, visualiza as diferenças entre os caminhos e usa um segundo modelo visual como juiz cego das duas avaliações. Instale o juiz com `ollama pull gemma3:4b`. Ele não recebe a nota de referência. No piloto, as notas sintéticas continuam servindo apenas para testar o fluxo.
 
 ## Avaliação planejada
 
@@ -72,8 +101,8 @@ As notas automáticas serão comparadas às notas humanas usando métricas como 
 
 Também serão registrados:
 
-- número de chamadas à API e consumo de tokens;
-- custo estimado por resposta e por pipeline;
+- número de inferências locais e consumo de tokens;
+- custo de API por resposta e por pipeline (zero no backend local);
 - tempo total e tempo de cada etapa;
 - variação das notas em execuções repetidas.
 
@@ -81,4 +110,4 @@ Antes dos testes com os modelos, as imagens devem ser normalizadas quanto à ori
 
 ## Situação atual
 
-O projeto está na etapa de entendimento e preparação dos dados. O próximo passo é incorporar as notas humanas e definir os prompts, modelos, parâmetros e número de repetições dos experimentos.
+O inventário e o protocolo experimental estão prontos. Faltam as notas humanas e a rubrica para rodar e interpretar a avaliação.

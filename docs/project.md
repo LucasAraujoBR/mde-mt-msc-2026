@@ -46,3 +46,7 @@ A comparação deve usar as mesmas respostas em ambos os pipelines, em um desenh
 - número de execuções por resposta.
 
 Também é importante registrar separadamente os erros de transcrição, pois eles podem explicar eventuais perdas de desempenho no segundo caminho.
+
+## Implementação local
+
+O [guia de execução local](execucao_local.md) documenta o backend Ollama usado no notebook 02, os comandos de instalação, os dados de demonstração e o resultado do piloto. O [notebook 03](../notebooks/03_resultados_juiz.ipynb) visualiza os resultados e usa um segundo modelo local para comparar, sem identificar o caminho, as duas avaliações de cada resposta. As notas sintéticas do piloto servem apenas para testar o fluxo; a comparação científica depende de notas humanas e rubrica reais.
