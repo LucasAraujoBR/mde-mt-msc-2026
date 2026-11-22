@@ -1,0 +1,12 @@
+.git
+._*
+**/._*
+.venv
+venv
+__pycache__
+*.py[cod]
+data
+notebooks
+reports
+logs
+docs

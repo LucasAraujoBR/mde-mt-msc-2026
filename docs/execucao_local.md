@@ -49,12 +49,40 @@ O notebook rejeita notas marcadas como sintéticas no modo de estudo real. Os re
 
 O piloto gerou 18 inferências bem-sucedidas, seis por etapa, e seis pares completos de notas. Nos seis casos, o tempo de parede somado foi 60,74 s para a correção direta, 25,57 s para a transcrição e 18,33 s para a correção textual. O tempo do caminho textual foi a soma das duas últimas etapas. Esses números descrevem este piloto de três imagens; a primeira chamada inclui o carregamento do modelo e a ordem fixa das etapas afeta a comparação de tempo.
 
-O notebook registrou 24.978 tokens de entrada na correção direta, 24.798 na transcrição e 2.222 na correção textual. A similaridade exploratória entre uma transcrição do modelo e `words.csv` foi 0,31. `words.csv` não é uma transcrição humana verificada, portanto essa diferença indica um caso para inspeção, não uma taxa de erro de OCR.
+O notebook registrou 24.978 tokens de entrada na correção direta, 24.798 na transcrição e 2.222 na correção textual. A comparação exploratória do piloto foi substituída por CER/WER contra as transcrições humanas validadas em `words.csv`; valores menores indicam maior proximidade textual. Esses indicadores medem OCR, não a qualidade da nota.
 
 O custo de chamadas de API é zero porque as inferências usam o servidor local. O notebook não estima energia, compra de hardware ou manutenção. O modelo pequeno também pode perder conteúdo em manuscritos longos ou difíceis. Revise transcrições e justificativas antes de interpretar notas; para medir concordância com avaliadores, substitua as notas sintéticas por avaliações humanas reais.
 
 ## Visualização e juiz LLM no notebook 03
 
-Baixe o segundo modelo visual com `ollama pull gemma3:4b` e execute o [notebook 03](../notebooks/03_resultados_juiz.ipynb). Ele já contém tabelas e gráficos do piloto salvo. Ao reexecutar, lê `data/experiments/02_correcao/demo_local_02/`, compara notas, tempos e tokens dos dois caminhos e consulta o Gemma 3 para julgar os pares. O juiz recebe a imagem, a rubrica e as duas avaliações como A/B, sem o nome do caminho ou a nota de referência. A ordem A/B é invertida entre as duas repetições de cada imagem. Os juízos ficam em `data/experiments/03_juiz/demo_local_02_gemma3_4b/` e são reaproveitados quando a configuração não muda.
+Baixe o segundo modelo visual com `ollama pull gemma3:4b` e execute o [notebook 03](../notebooks/03_resultados_juiz.ipynb). Ele compara o juiz visual à condição assistida pela transcrição humana validada. As duas condições recebem os mesmos candidatos A/B e a nota de referência fica fora dos prompts. A condição assistida também recebe `words.csv` para esclarecer trechos manuscritos; seus votos são apresentados separadamente e não são uma avaliação cega à referência textual.
 
-No piloto, houve seis juízos válidos sobre três respostas. O Gemma 3 escolheu A nas seis consultas. Como a ordem foi invertida, isso produziu três votos para cada caminho e escolhas divergentes nas duas repetições de todas as respostas. Portanto, o juiz deste piloto mostrou preferência pela posição e não sustenta a escolha de um caminho vencedor. O tempo médio do juiz foi 7,2 s por par, sem cobrança de API; energia e hardware não foram contabilizados. As notas de referência continuam sendo sintéticas. Para comparar com um avaliador humano, execute primeiro o notebook 02 com notas humanas reais e depois configure no notebook 03 o novo `RUN_ORIGEM` e `TIPO_REFERENCIA = "humana"`.
+Os resultados registrados acima descrevem apenas o piloto histórico de três respostas. Para validar notas com avaliadores humanos, execute o notebook 02 com notas reais e depois configure no notebook 03 a execução correspondente e `TIPO_REFERENCIA = "humana"`.
+
+## Pipeline completa em Docker Compose
+
+A aplicação também pode rodar fora dos notebooks. Docker Compose fornece o container Python com Tesseract e o serviço Ollama; o usuário não precisa instalar esses componentes no host. Os pesos dos modelos ficam em um volume persistente. No Mac, o Ollama dentro do container usa CPU.
+
+```bash
+docker compose run --rm pipeline
+```
+
+O padrão processa todas as imagens encontradas em `data/Lote=*/imgs/`, com duas repetições, e executa as abordagens multimodal direta, OCR do modelo e Tesseract seguido do avaliador textual. O juiz compara os três pares nas condições visual e assistida por transcrição. Com 764 imagens, são até 9.168 chamadas ao juiz, além das inferências das abordagens. A primeira execução baixa os modelos configurados.
+
+Para executar somente três respostas:
+
+```bash
+docker compose run --rm pipeline --run-name demo_3 --limit 3
+```
+
+Os registros ficam em `data/experiments/pipeline/<run_name>/`. `words.csv` valida transcrições por CER/WER. As métricas de nota contra humanos só são produzidas se `data/notas_humanas.csv` estiver presente e válido; a rubrica padrão do pipeline é de demonstração e fica identificada nos resultados.
+### Retomar uma execução interrompida
+
+A pipeline ignora chaves já concluídas com sucesso e volta a tentar as que terminaram com erro. Use o mesmo `--run-name` e a mesma configuração registrada no manifesto. Se alterar parâmetros registrados, escolha um nome novo; a pipeline rejeita configurações incompatíveis para evitar misturar resultados.
+
+Ollama usa `OLLAMA_NUM_PARALLEL=1`, no máximo um modelo carregado e retenção de cinco minutos no Compose. O contexto inicial pode ser definido por `OLLAMA_NUM_CTX` ou `--ollama-num-ctx` (padrão 8192, máximo 12288); uma resposta interrompida por `done_reason="length"` recebe uma tentativa adicional com contexto 4.096 tokens maior, limitada a 16.384. Erros HTTP 500/EOF transitórios têm até duas tentativas adicionais. Para retomar manualmente, execute novamente `docker compose run --rm pipeline` com o mesmo `--run-name` e os mesmos argumentos da execução anterior. Contextos diferentes de 8192 alteram o hash da execução. Para a execução analisada, o comando é `docker compose run --rm pipeline --run-name all_lots_pipeline_01 --resume --ollama-num-ctx 8192`.
+
+### Similaridade de transcrição e nota
+
+Cada transcrição com referência recebe uma similaridade de caracteres por distância de Levenshtein. Antes da comparação, o texto passa por normalização Unicode NFC, conversão para minúsculas e compactação de espaços; acentos e pontuação são mantidos. A similaridade é `max(0, 1 - distância / max(comprimento_da_referência, comprimento_da_resposta))`, limitada a `[0, 1]`. A nota associada é linear: `nota_mínima + similaridade × (nota_máxima - nota_mínima)`. Uma transcrição vazia recebe zero; sem referência, a nota não é calculada. Essa nota mede semelhança textual, não qualidade pedagógica.
+
