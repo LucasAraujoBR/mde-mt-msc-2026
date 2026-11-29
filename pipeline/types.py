@@ -26,6 +26,7 @@ class ModelResponse:
     input_tokens: int | None = None
     output_tokens: int | None = None
     done_reason: str | None = None
+    recovery: str | None = None
 
 
 @dataclass
@@ -54,6 +55,12 @@ class ApproachResult:
     input_tokens: int | None = None
     output_tokens: int | None = None
     image_sha256: str | None = None
+    ocr_input_tokens: int | None = None
+    ocr_output_tokens: int | None = None
+    ocr_variant: str | None = None
+    recovery: str | None = None
+    length_cause: str | None = None
+    partial_output: str | None = None
 
     @property
     def key(self) -> tuple[int, int, int, str]:

@@ -11,7 +11,8 @@ SCORE_SCHEMA = {
     "type": "object",
     "properties": {
         "nota": {"type": "number"},
-        "justificativa": {"type": "string"},
+        # Bounded so a repetition loop cannot run until the token limit.
+        "justificativa": {"type": "string", "maxLength": 800},
     },
     "required": ["nota", "justificativa"],
     "additionalProperties": False,

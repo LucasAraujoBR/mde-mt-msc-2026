@@ -51,6 +51,11 @@ class PipelineRunner:
         self.store.write_manifest(config_data, self.model_digests, self.input_hashes)
         prediction_records = self.store.read_predictions()
         completed_predictions = self.store.completed_prediction_keys()
+        if not self.config.retry_failed:
+            completed_predictions |= {
+                (int(row["lote"]), int(row["image_id"]), int(row["repetition"]), str(row["approach"]))
+                for row in prediction_records
+            }
         approach_by_name = {approach.name: approach for approach in self.approaches}
 
         total = len(samples) * self.config.repetitions * len(self.approaches)
@@ -103,7 +108,11 @@ class PipelineRunner:
         }
         self.store.write_human_metrics(human_metrics)
 
-        pair_results, skipped_pairs = self._run_judges(samples, predictions)
+        if self.config.run_judge:
+            pair_results, skipped_pairs = self._run_judges(samples, predictions)
+        else:
+            LOGGER.info("Juiz desativado por --no-judge.")
+            pair_results, skipped_pairs = 0, 0
         all_judges = self.store.read_judges()
         latest_predictions = self._latest_by_key(prediction_records, ("lote", "image_id", "repetition", "approach"))
         latest_judges = self._latest_by_key(all_judges, ("lote", "image_id", "repetition", "pair", "condition"))
@@ -113,6 +122,7 @@ class PipelineRunner:
         judge_position_counts = self._judge_position_counts(latest_judges)
         judge_condition_agreement = self._judge_condition_agreement(latest_judges)
         failure_counts_by_stage = self._failure_counts_by_stage(latest_predictions)
+        length_stop_counts = self._length_stop_counts(latest_predictions)
         summary_data = {
             "run_name": self.config.run_name,
             "config_hash": self.store.config_hash,
@@ -122,6 +132,7 @@ class PipelineRunner:
             "demo_rubric": self.config.demo,
             "approach_counts": approach_counts,
             "failure_counts_by_stage": failure_counts_by_stage,
+            "length_stop_counts": length_stop_counts,
             "judge_counts": judge_counts,
             "judge_vote_counts": judge_vote_counts,
             "judge_position_counts": judge_position_counts,
@@ -238,6 +249,15 @@ class PipelineRunner:
         return counts
 
     @staticmethod
+    def _length_stop_counts(records: list[dict]) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for row in records:
+            if row.get("status") != "ok" and row.get("length_cause"):
+                key = f"{row.get('stage')}:{row.get('length_cause')}"
+                counts[key] = counts.get(key, 0) + 1
+        return counts
+
+    @staticmethod
     def _judge_vote_counts(records: list[dict]) -> list[dict]:
         counts: dict[tuple[str, str, str], int] = {}
         for row in records:
@@ -297,6 +317,10 @@ class PipelineRunner:
             "judge_model": self.config.judge_model,
             "ollama_url": self.config.ollama_url,
             "ollama_num_ctx": self.config.ollama_num_ctx,
+            "num_predict": self.config.num_predict,
+            "repeat_penalty": self.config.repeat_penalty,
+            "max_image_side": self.config.max_image_side,
+            "sample_file": str(self.config.sample_file) if self.config.sample_file else None,
             "rubric": self.config.rubric,
             "score_min": self.config.score_min,
             "score_max": self.config.score_max,

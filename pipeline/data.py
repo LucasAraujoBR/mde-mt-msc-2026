@@ -78,6 +78,19 @@ def _read_human_grades(config: PipelineConfig) -> dict[tuple[int, int], float]:
     }
 
 
+def read_sample_keys(path: Path) -> list[tuple[int, int]]:
+    """Read the fixed benchmark sample (lote,image_id), keeping file order free of duplicates."""
+    if not path.is_file():
+        raise FileNotFoundError(f"Arquivo de amostra não encontrado: {path}")
+    frame = pd.read_csv(path)
+    if not {"lote", "image_id"}.issubset(frame.columns):
+        raise ValueError(f"{path.name} precisa conter as colunas lote e image_id.")
+    keys = [(int(row.lote), int(row.image_id)) for row in frame[["lote", "image_id"]].itertuples(index=False)]
+    if len(keys) != len(set(keys)):
+        raise ValueError(f"{path.name} contém chaves lote + image_id duplicadas.")
+    return keys
+
+
 def load_samples(config: PipelineConfig) -> list[Sample]:
     if not config.data_dir.is_dir():
         raise FileNotFoundError(f"Diretório de dados não encontrado: {config.data_dir}")
@@ -119,6 +132,13 @@ def load_samples(config: PipelineConfig) -> list[Sample]:
         "Dataset: %d imagens em %d lotes; %d sem texto de referência; %d com nota humana.",
         len(samples), len({sample.lote for sample in samples}), missing_text, grade_count,
     )
+    if config.sample_file is not None:
+        selected = set(read_sample_keys(config.sample_file))
+        unknown = selected - image_keys
+        if unknown:
+            raise ValueError(f"{config.sample_file.name} contém {len(unknown)} chave(s) sem imagem local.")
+        samples = [sample for sample in samples if sample.key in selected]
+        LOGGER.info("Amostra fixa %s: %d respostas selecionadas.", config.sample_file.name, len(samples))
     if config.limit is not None:
         samples = samples[:config.limit]
         LOGGER.info("Limite aplicado: %d respostas selecionadas.", len(samples))

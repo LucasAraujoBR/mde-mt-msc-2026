@@ -52,6 +52,11 @@ def _input_hashes(config, samples) -> dict:
 def _configuration_hash(config, model_digests: dict[str, str], input_hashes: dict) -> str:
     parameters = asdict(config)
     parameters.pop("resume", None)
+    # The selected images are already covered by input_hashes, and skipping the
+    # judge or failed keys does not change predictions; neither should split a run.
+    parameters.pop("sample_file", None)
+    parameters.pop("run_judge", None)
+    parameters.pop("retry_failed", None)
     # Keep compatibility with existing default-context manifests; non-default
     # context settings are part of the run identity.
     if parameters.get("ollama_num_ctx") == 8192:
@@ -84,7 +89,8 @@ def run(config=None) -> RunSummary:
     LOGGER.info("Calculando hashes das imagens e referências humanas")
     input_hashes = _input_hashes(config, samples)
 
-    client = OllamaClient(config.ollama_url, context_size=config.ollama_num_ctx)
+    client = OllamaClient(config.ollama_url, context_size=config.ollama_num_ctx,
+                          num_predict=config.num_predict, repeat_penalty=config.repeat_penalty)
     LOGGER.info("Conferindo modelos no Ollama: corretor=%s, juiz=%s", config.grader_model, config.judge_model)
     model_digests = {
         config.grader_model: client.ensure_model(config.grader_model),

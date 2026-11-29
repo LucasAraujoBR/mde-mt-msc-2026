@@ -11,7 +11,7 @@ JUDGE_SCHEMA = {
     "type": "object",
     "properties": {
         "preferencia": {"type": "string", "enum": ["A", "B", "empate", "indeterminavel"]},
-        "justificativa": {"type": "string"},
+        "justificativa": {"type": "string", "maxLength": 600},
     },
     "required": ["preferencia", "justificativa"],
     "additionalProperties": False,
@@ -59,7 +59,7 @@ def call_judge(
             f"Transcrição validada:\n{transcript_reference}"
         )
 
-    image_bytes, _ = normalized_image(sample.image_path)
+    image_bytes, _ = normalized_image(sample.image_path, config.max_image_side)
     response = client.chat_image(config.judge_model, prompt, image_bytes, schema=JUDGE_SCHEMA)
     try:
         decision = json.loads(response.content)

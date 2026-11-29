@@ -5,7 +5,7 @@ from collections import defaultdict
 import numpy as np
 from scipy.stats import pearsonr, spearmanr
 
-from pipeline.similarity import character_similarity, similarity_grade
+from pipeline.similarity import character_similarity, similarity_grade, word_similarity
 from pipeline.types import ApproachResult, HumanMetrics, Sample
 
 
@@ -42,7 +42,7 @@ class HumanReferenceValidator:
         by_key = {sample.key: sample for sample in samples}
         transcription_rows: list[dict] = []
         grade_rows: list[dict] = []
-        response_errors: dict[str, dict[tuple[int, int], list[tuple[float, float]]]] = defaultdict(
+        response_errors: dict[str, dict[tuple[int, int], list[tuple[float, float, float]]]] = defaultdict(
             lambda: defaultdict(list)
         )
 
@@ -64,9 +64,10 @@ class HumanReferenceValidator:
                             "cer": cer,
                             "wer": wer,
                             "character_similarity": similarity,
+                            "word_similarity": word_similarity(sample.transcricao_referencia, result.transcript),
                             "similarity_grade": similarity_grade(similarity, score_min, score_max),
                         })
-                        response_errors[result.approach][sample.key].append((cer, wer))
+                        response_errors[result.approach][sample.key].append((cer, wer, similarity))
             if result.status == "ok" and sample.nota_referencia is not None and result.score is not None:
                 grade_rows.append({
                     "lote": result.lote,
@@ -82,8 +83,7 @@ class HumanReferenceValidator:
             rows = [row for row in transcription_rows if row["approach"] == approach]
             by_response = response_errors.get(approach, {})
             response_means = [
-                (float(np.mean([value[0] for value in values])),
-                 float(np.mean([value[1] for value in values])))
+                tuple(float(np.mean([value[index] for value in values])) for index in range(3))
                 for values in by_response.values()
             ]
             transcription_summary.append({
@@ -95,7 +95,12 @@ class HumanReferenceValidator:
                 "cer_mean_per_response": float(np.mean([value[0] for value in response_means])) if response_means else None,
                 "wer_mean_per_response": float(np.mean([value[1] for value in response_means])) if response_means else None,
                 "character_similarity_mean_per_call": float(np.mean([row["character_similarity"] for row in rows])) if rows else None,
+                "word_similarity_mean_per_call": float(np.mean([row["word_similarity"] for row in rows])) if rows else None,
                 "similarity_grade_mean_per_call": float(np.mean([row["similarity_grade"] for row in rows])) if rows else None,
+                "character_similarity_mean_per_response": float(np.mean([value[2] for value in response_means])) if response_means else None,
+                "similarity_grade_mean_per_response": float(np.mean([
+                    similarity_grade(value[2], score_min, score_max) for value in response_means
+                ])) if response_means else None,
             })
 
         grade_summary = []
