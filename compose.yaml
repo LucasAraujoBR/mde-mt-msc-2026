@@ -1,6 +1,9 @@
 services:
   ollama:
-    image: ollama/ollama:latest
+    # Pinned so every model in a benchmark runs on the same runtime.
+    image: ollama/ollama:0.40.17
+    restart: unless-stopped
+    mem_limit: ${OLLAMA_MEM_LIMIT:-9g}
     expose:
       - "11434"
     environment:
@@ -29,6 +32,9 @@ services:
       PIPELINE_DATA_DIR: /workspace/data
       PIPELINE_OUTPUT_DIR: /workspace/output
       OLLAMA_URL: http://ollama:11434
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
+      OLLAMA_NUM_PREDICT: ${OLLAMA_NUM_PREDICT:-2048}
+      PIPELINE_MAX_IMAGE_SIDE: ${PIPELINE_MAX_IMAGE_SIDE:-1600}
     volumes:
       - ./data:/workspace/data:ro
       - ./data/experiments/pipeline:/workspace/output

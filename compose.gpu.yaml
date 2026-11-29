@@ -1,0 +1,11 @@
+# Optional NVIDIA GPU for Ollama:
+#   docker compose -f compose.yaml -f compose.gpu.yaml run --rm pipeline ...
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
