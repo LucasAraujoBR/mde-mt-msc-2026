@@ -36,9 +36,9 @@ Os tamanhos e recursos foram consultados nas páginas oficiais do [Qwen3-VL](htt
 3. **Benchmark completo:** executar todos os modelos aprovados sobre a mesma amostra e repetições, com nomes de execução distintos. Não misturar resultados de tags/digests diferentes.
 4. **Análise:** ordenar por CER/WER contra `words.csv`, latência mediana e taxa de falhas. Examinar amostras de erro para diferenciar substituição de palavra, omissão, pontuação e falha de leitura.
 
-### Atualização necessária do runtime
+### Runtime fixado
 
-O documento de execução local registra Ollama 0.40.3 no piloto histórico. Esse runtime não satisfaz os requisitos publicados para Qwen3-VL, GLM-OCR ou DeepSeek-OCR. A pipeline Compose usa a imagem `ollama/ollama:latest`; antes do próximo benchmark, definir uma versão compatível de forma reproduzível, atualizar também o Ollama instalado no Mac se for usá-lo fora do Compose e guardar a versão efetivamente usada. Não atualizar o runtime no meio de uma comparação.
+O Compose usa `ollama/ollama:0.40.17` (atende ao mínimo 0.12.7 publicado para o Qwen3-VL). A versão fica fixa durante todo o benchmark; trocar o runtime exige repetir todos os modelos.
 
 ## Referências de modelos
 

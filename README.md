@@ -148,7 +148,15 @@ Antes dos testes com os modelos, as imagens devem ser normalizadas quanto à ori
 
 ## Situação atual
 
-A pipeline Docker Compose está disponível para executar as três abordagens e validar transcrições contra `words.csv`. Para interpretar a qualidade das notas como concordância humana, ainda é necessário fornecer notas reais em `data/notas_humanas.csv` e definir a rubrica do estudo.
+A pipeline 0.2.0 corrige as falhas da primeira execução completa: os erros por comprimento eram loops de repetição da decodificação gulosa, agravados pelas fotos enviadas em resolução cheia. O plano em andamento está em [docs/superpowers/plans/2026-11-21-estabilizacao-e-benchmark-qwen.md](docs/superpowers/plans/2026-11-21-estabilizacao-e-benchmark-qwen.md).
+
+O benchmark compara `qwen3-vl:2b-instruct` (linha de base), `qwen3-vl:4b-instruct`, `qwen2.5vl:3b` e, de forma exploratória, `qwen3-vl:8b-instruct` na amostra fixa `data/benchmark_amostra.csv`:
+
+```bash
+utils/run_benchmark.sh            # acrescente --with-8b e/ou --gpu quando aplicável
+```
+
+Ainda faltam as notas humanas (`data/notas_humanas.csv`) e a rubrica real. O Surya OCR fica para uma rodada posterior.
 
 
 

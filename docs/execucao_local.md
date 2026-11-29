@@ -80,9 +80,44 @@ Os registros ficam em `data/experiments/pipeline/<run_name>/`. `words.csv` valid
 
 A pipeline ignora chaves já concluídas com sucesso e volta a tentar as que terminaram com erro. Use o mesmo `--run-name` e a mesma configuração registrada no manifesto. Se alterar parâmetros registrados, escolha um nome novo; a pipeline rejeita configurações incompatíveis para evitar misturar resultados.
 
-Ollama usa `OLLAMA_NUM_PARALLEL=1`, no máximo um modelo carregado e retenção de cinco minutos no Compose. O contexto inicial pode ser definido por `OLLAMA_NUM_CTX` ou `--ollama-num-ctx` (padrão 8192, máximo 12288); uma resposta interrompida por `done_reason="length"` recebe uma tentativa adicional com contexto 4.096 tokens maior, limitada a 16.384. Erros HTTP 500/EOF transitórios têm até duas tentativas adicionais. Para retomar manualmente, execute novamente `docker compose run --rm pipeline` com o mesmo `--run-name` e os mesmos argumentos da execução anterior. Contextos diferentes de 8192 alteram o hash da execução. Para a execução analisada, o comando é `docker compose run --rm pipeline --run-name all_lots_pipeline_01 --resume --ollama-num-ctx 8192`.
+Ollama usa a imagem fixada `ollama/ollama:0.40.17`, `OLLAMA_NUM_PARALLEL=1`, no máximo um modelo carregado, retenção de cinco minutos, `restart: unless-stopped` e limite de memória `OLLAMA_MEM_LIMIT` (padrão `9g`). A partir da versão 0.2.0 da pipeline:
+
+- as imagens enviadas aos modelos têm o lado maior reduzido a `--max-image-side` (padrão 1600 px; `0` mantém o original). As fotos têm mediana de 8,9 MP, o que inflava tokens visuais e memória do encoder. O Tesseract continua recebendo a resolução original;
+- cada chamada tem `--num-predict` (padrão 2048) tokens de saída; `--repeat-penalty` é opcional;
+- uma parada `done_reason="length"` é classificada como `num_predict` (limite de saída, em geral loop) ou `context`. Só a segunda recebe a tentativa com contexto 4.096 maior (até 16.384). O texto parcial, `prompt_eval_count` e `eval_count` ficam em `partial_output`, `ocr_input_tokens` e `ocr_output_tokens`, sem entrar no CER/WER;
+- falhas HTTP 500/EOF têm até três novas tentativas, com espera de 5, 15 e 45 s e checagem de prontidão do Ollama;
+- quando o Tesseract retorna vazio, tenta rotação por OSD e depois binarização com `--psm 6`; a variante usada fica em `ocr_variant`.
+
+A execução `all_lots_pipeline_01` foi descartada e não deve ser retomada: as mudanças acima alteram o hash.
+
+### GPU NVIDIA
+
+```bash
+docker compose -f compose.yaml -f compose.gpu.yaml run --rm pipeline --run-name teste --limit 3
+```
+
+### Piloto das falhas e benchmark
+
+`data/amostra_piloto_falhas.csv` reúne as 81 imagens que falharam na execução anterior (75 sem OCR do modelo e 8 com Tesseract vazio). `data/benchmark_amostra.csv` é a amostra fixa de 120 imagens: 40 do estrato `dificil` e 80 do estrato `representativo`, sorteadas proporcionalmente por lote com semente 42. Ambas são geradas por `python utils/build_benchmark_sample.py`.
+
+```bash
+docker compose -f compose.yaml -f compose.gpu.yaml run --rm pipeline   --run-name piloto_falhas_v02 --sample-file amostra_piloto_falhas.csv --no-judge
+docker compose run --rm --entrypoint python pipeline -m pipeline.inspect_run /workspace/output/piloto_falhas_v02
+```
+
+`inspect_run` grava `inspecao_ocr.csv` e classifica cada OCR como `ok`, `vazia`, `truncada_*`, `loop`, `loop_truncada`, `alucinada` (CER > 1), `transporte` ou `outro`.
+
+O benchmark roda uma execução por modelo (`qwen3-vl:2b-instruct`, `qwen3-vl:4b-instruct`, `qwen2.5vl:3b`; `qwen3-vl:8b-instruct` só com `--with-8b`) e depois gera `benchmark_comparacao.csv`/`.md`:
+
+```bash
+utils/run_benchmark.sh --gpu
+```
+
+`--no-judge` não altera o hash; o juiz pode ser executado depois com o mesmo `--run-name`.
 
 ### Similaridade de transcrição e nota
 
 Cada transcrição com referência recebe uma similaridade de caracteres por distância de Levenshtein. Antes da comparação, o texto passa por normalização Unicode NFC, conversão para minúsculas e compactação de espaços; acentos e pontuação são mantidos. A similaridade é `max(0, 1 - distância / max(comprimento_da_referência, comprimento_da_resposta))`, limitada a `[0, 1]`. A nota associada é linear: `nota_mínima + similaridade × (nota_máxima - nota_mínima)`. Uma transcrição vazia recebe zero; sem referência, a nota não é calculada. Essa nota mede semelhança textual, não qualidade pedagógica.
+
+O texto completo é comparado, incluindo cabeçalho e marcas `[ilegível]` (decisão de 21/11/2026). Também são reportadas a similaridade por palavra (`word_similarity`) e a média por resposta (média das repetições). Na comparação entre modelos, `similarity_mean_itt` conta cada OCR com falha como similaridade 0, para que um modelo não pareça melhor por falhar nas imagens difíceis.
 
