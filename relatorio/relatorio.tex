@@ -1,0 +1,621 @@
+% Relatório do projeto MDE-MT no formato do Modelo de Artigo da UFRPE.
+% Formatação do modelo: A4, Arial 12, espaçamento 1,5, margens 3/2/3/2 cm,
+% recuo de primeira linha de 1,27 cm, texto justificado.
+% Compilar com pdflatex (duas vezes) ou no Overleaf.
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[top=3cm,left=3cm,right=2cm,bottom=2cm]{geometry}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\usepackage{titlesec}
+\usepackage[labelsep=endash,font=small,skip=4pt]{caption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{0pt}
+\setlist{nosep,leftmargin=1.27cm}
+
+\titleformat{\section}{\normalsize\bfseries}{\thesection}{0.5em}{\MakeUppercase}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize}{\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{18pt}{12pt}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+\titlespacing*{\subsubsection}{0pt}{12pt}{6pt}
+
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=top}
+\newcommand{\fonte}[1]{\par\vspace{2pt}{\small Fonte: #1}}
+\newcommand{\modelo}[1]{\texttt{#1}}
+\newcommand{\secaosemnumero}[1]{\section*{\centering #1}\addcontentsline{toc}{section}{#1}}
+
+\pgfplotsset{
+  /pgf/number format/use comma,
+  /pgf/number format/1000 sep={.},
+}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% Elementos pré-textuais
+% ---------------------------------------------------------------------------
+\begin{center}
+  {\bfseries\MakeUppercase{Correção automática de redações manuscritas com modelos multimodais locais: comparação entre correção direta da imagem e correção mediada por transcrição}}
+
+  \vspace{12pt}
+  {\itshape Automatic grading of handwritten essays with local multimodal models: comparing direct image grading with transcription-mediated grading}
+
+  \vspace{18pt}
+  Lucas Araújo\footnote{Mestrando do Programa de Pós-Graduação em Informática Aplicada (PPGIA) da Universidade Federal Rural de Pernambuco (UFRPE). E-mail: le.araujo@sidi.org.br.}
+
+  \vspace{6pt}
+  Universidade Federal Rural de Pernambuco -- Programa de Pós-Graduação em Informática Aplicada\\
+  Disciplinas de Mineração de Dados Educacionais e Mineração de Texto
+\end{center}
+
+\vspace{12pt}
+\noindent\textbf{RESUMO}
+
+\begin{singlespace}
+\noindent A correção de redações manuscritas é uma tarefa demorada para professores e de difícil automação, porque exige ler a caligrafia antes de avaliar o texto. Este trabalho compara três caminhos de correção automática executados inteiramente com modelos locais, sem custo de API: a correção direta da imagem por um modelo multimodal; a transcrição da imagem pelo próprio modelo visual seguida de correção apenas do texto; e a transcrição com o OCR clássico Tesseract seguida da mesma correção textual. O conjunto de dados reúne 764 fotografias de redações em português, organizadas em 23 lotes, e 975 transcrições humanas validadas, usadas como referência de leitura. Foi construída uma pipeline reprodutível em Docker Compose, com Ollama e Tesseract, que registra configuração, digests dos modelos, saídas, tempos, tokens e falhas, e permite retomar execuções. A primeira execução completa, com 4.584 inferências, teve 16,9\% de falhas, causadas sobretudo por laços de repetição da decodificação gulosa e por pressão de memória. A versão 0.2.0 da pipeline reduziu a resolução das imagens, limitou o comprimento das saídas e adicionou recuperação de laços, eliminando as falhas de transporte. Em seguida, um benchmark com amostra fixa de 120 imagens comparou \modelo{qwen3-vl:2b-instruct}, \modelo{qwen3-vl:4b-instruct} e \modelo{qwen2.5vl:3b}. Contra a transcrição humana, o OCR dos modelos visuais obteve CER médio entre 0,156 e 0,320, contra 0,672 do Tesseract; o menor modelo, de 2 bilhões de parâmetros, teve o menor erro. Um juiz LLM (\modelo{gemma3:4b}) comparou pares de avaliações sem conhecer o caminho: na condição apenas visual, escolheu a primeira opção em mais de 91\% dos julgamentos, o que torna seus votos inúteis como evidência; na condição assistida pela transcrição humana, discriminou os caminhos e preferiu a correção direta e a mediada pelo OCR do modelo à mediada pelo Tesseract. As notas foram atribuídas com uma rubrica de demonstração e ainda não há notas de professores, de modo que o estudo não conclui qual caminho corrige melhor. Conclui que modelos visuais pequenos e locais transcrevem manuscritos muito melhor que o OCR clássico e que a avaliação das notas depende de referência humana.
+
+\vspace{6pt}
+\noindent\textbf{Palavras-chave:} avaliação automática de redações; reconhecimento de texto manuscrito; modelos de linguagem multimodais; mineração de dados educacionais; LLM como juiz.
+\end{singlespace}
+
+\vspace{12pt}
+\noindent\textbf{ABSTRACT}
+
+\begin{singlespace}
+\noindent Grading handwritten essays is time-consuming for teachers and hard to automate, because the handwriting must be read before the text can be assessed. This work compares three automatic grading paths run entirely with local models and no API cost: direct grading of the image by a multimodal model; transcription of the image by the same vision model followed by text-only grading; and transcription with the classic Tesseract OCR followed by the same text grading. The dataset contains 764 photographs of Portuguese essays in 23 batches and 975 human-validated transcriptions, used as the reading reference. A reproducible Docker Compose pipeline with Ollama and Tesseract records configuration, model digests, outputs, timings, tokens and failures, and can resume interrupted runs. The first full run, with 4,584 inferences, failed in 16.9\% of the calls, mainly because of greedy-decoding repetition loops and memory pressure. Pipeline version 0.2.0 downscaled the images, capped output length and added loop recovery, which removed the transport failures. A benchmark on a fixed sample of 120 images then compared \modelo{qwen3-vl:2b-instruct}, \modelo{qwen3-vl:4b-instruct} and \modelo{qwen2.5vl:3b}. Against the human transcription, vision-model OCR reached a mean CER between 0.156 and 0.320, against 0.672 for Tesseract; the smallest model, with 2 billion parameters, had the lowest error. An LLM judge (\modelo{gemma3:4b}) compared pairs of gradings without knowing their path: in the image-only condition it picked the first option in over 91\% of the judgments, so its votes carry no evidence; when given the human transcription, it discriminated between the paths and preferred direct grading and model-OCR grading over Tesseract-based grading. Grades were assigned with a demonstration rubric and no teacher grades are available yet, so the study does not determine which path grades best. It concludes that small local vision models transcribe handwriting far better than classic OCR, and that evaluating the grades requires a human reference.
+
+\vspace{6pt}
+\noindent\textbf{Keywords:} automated essay scoring; handwritten text recognition; multimodal language models; educational data mining; LLM-as-a-judge.
+\end{singlespace}
+
+\vspace{12pt}
+\noindent\textbf{Data de submissão:} \rule{3cm}{0.4pt} \quad \textbf{Data de aprovação:} \rule{3cm}{0.4pt}
+
+\vspace{6pt}
+\noindent\textbf{Identificação e disponibilidade:} relatório técnico do projeto, versão de 29 de novembro de 2026. Código, notebooks e registros de execução no repositório do projeto (pipeline 0.2.0).
+
+\newpage
+
+% ---------------------------------------------------------------------------
+% 1 Introdução
+% ---------------------------------------------------------------------------
+\section{Introdução}
+
+A correção de redações é uma das atividades mais custosas do trabalho docente. Cada texto precisa ser lido por inteiro, avaliado segundo critérios de adequação ao tema, organização, coesão e domínio da norma escrita, e receber uma nota e um comentário. Em turmas grandes e em avaliações de larga escala, essa carga limita a quantidade de produção textual que o professor consegue acompanhar. A avaliação automática de redações (\textit{automated essay scoring}, AES) é estudada há décadas como apoio a essa tarefa \cite{shermis2013}, mas costuma partir de textos digitados. Quando as redações são escritas à mão, como ainda é comum nas escolas brasileiras e no ENEM, é preciso primeiro ler a caligrafia.
+
+Duas famílias de ferramentas tornam esse problema mais acessível. A primeira é o reconhecimento óptico de caracteres (OCR), representado pelo Tesseract \cite{smith2007}, que é gratuito e roda localmente, mas foi projetado para texto impresso. A segunda são os modelos de linguagem multimodais (\textit{vision-language models}), capazes de ler a imagem e produzir texto, como as famílias Qwen2.5-VL \cite{bai2025} e Qwen3-VL \cite{qwen3vl}. Esses modelos podem tanto transcrever a resposta quanto avaliá-la diretamente a partir da imagem. Versões pequenas, com 2 a 4 bilhões de parâmetros, já podem ser executadas em computadores pessoais por meio do Ollama \cite{ollama}, sem enviar dados de estudantes a serviços externos e sem custo por chamada.
+
+Essa possibilidade levanta uma pergunta de desenho: é melhor entregar a imagem diretamente ao modelo que atribui a nota, ou separar a leitura da avaliação, transcrevendo primeiro e corrigindo depois apenas o texto? A correção direta evita propagar erros de transcrição, mas mistura leitura e julgamento numa única chamada difícil de auditar. A correção mediada por transcrição produz um texto intermediário que pode ser inspecionado e comparado a uma referência, mas depende da qualidade desse texto.
+
+O objetivo deste trabalho é comparar três caminhos de correção automática de redações manuscritas executados com modelos locais: (i) correção multimodal direta; (ii) transcrição pelo modelo visual seguida de correção textual; e (iii) transcrição pelo Tesseract seguida da mesma correção textual. Os objetivos específicos são:
+
+\begin{enumerate}
+  \item construir uma pipeline reprodutível que execute os três caminhos sobre as mesmas imagens, registre custos operacionais e permita retomar execuções;
+  \item medir a qualidade das transcrições contra transcrições humanas validadas, por meio de CER e WER;
+  \item comparar modelos visuais locais da família Qwen quanto à qualidade de transcrição, à estabilidade e ao tempo de execução;
+  \item avaliar, de forma exploratória, se um modelo de linguagem usado como juiz consegue distinguir as avaliações produzidas pelos caminhos;
+  \item preparar a comparação das notas automáticas com notas de professores, assim que estas estiverem disponíveis.
+\end{enumerate}
+
+O trabalho foi desenvolvido nas disciplinas de Mineração de Dados Educacionais e Mineração de Texto do PPGIA/UFRPE. O restante do texto está organizado da seguinte forma: a Seção~\ref{sec:referencial} apresenta os conceitos usados; a Seção~\ref{sec:metodo} descreve dados, caminhos, modelos, pipeline e métricas; a Seção~\ref{sec:resultados} relata as execuções, das falhas iniciais ao benchmark final; a Seção~\ref{sec:discussao} discute limitações; e a Seção~\ref{sec:conclusao} apresenta as considerações finais e os próximos passos.
+
+% ---------------------------------------------------------------------------
+% 2 Referencial
+% ---------------------------------------------------------------------------
+\section{Referencial teórico}
+\label{sec:referencial}
+
+\subsection{Avaliação automática de redações}
+
+Sistemas de AES atribuem notas a textos a partir de características linguísticas ou, mais recentemente, de modelos de linguagem. A validade desses sistemas é estabelecida pela concordância com avaliadores humanos, medida tipicamente por correlação, erro absoluto médio, coeficiente de correlação intraclasse (ICC) \cite{shrout1979} e análise de Bland--Altman \cite{bland1986}, que examina o viés e os limites de concordância entre dois métodos de medida. Sem notas humanas, é possível medir a estabilidade e o custo de um sistema, mas não sua validade.
+
+\subsection{Reconhecimento de texto manuscrito}
+
+O Tesseract \cite{smith2007} segmenta a página em linhas e palavras e reconhece caracteres com uma rede recorrente treinada majoritariamente em texto impresso. Em manuscritos, com variação de traço, inclinação e espaçamento, seu desempenho cai muito. Modelos multimodais, ao contrário, foram treinados em grandes volumes de imagens de documentos e texto e conseguem usar o contexto linguístico para desambiguar palavras mal escritas. Esse mesmo contexto, porém, pode levá-los a ``corrigir'' ou inventar trechos, o que é indesejável quando se quer avaliar o texto do estudante tal como foi escrito.
+
+\subsection{Métricas de transcrição}
+
+A qualidade de uma transcrição é medida pela distância de edição de Levenshtein \cite{levenshtein1966}, isto é, o número mínimo de inserções, remoções e substituições que transformam a hipótese na referência. A taxa de erro de caracteres (CER) divide essa distância, calculada sobre caracteres, pelo comprimento da referência; a taxa de erro de palavras (WER) faz o mesmo sobre palavras. Ambas são melhores quanto menores e podem passar de 1 quando a hipótese contém muitas inserções.
+
+\subsection{Degeneração na geração de texto}
+
+A decodificação gulosa, que escolhe sempre o token mais provável (temperatura zero), tende a produzir laços de repetição em textos longos \cite{holtzman2020}. Em tarefas de transcrição e de justificativa, isso faz o modelo repetir uma frase até esgotar o limite de tokens. Limitar o comprimento da saída e aplicar penalidade de repetição são formas comuns de contornar o problema.
+
+\subsection{Modelos de linguagem como juízes}
+
+Usar um modelo de linguagem para comparar duas respostas (\textit{LLM-as-a-judge}) é uma forma barata de obter preferências em larga escala \cite{zheng2023}. Esses juízes, porém, apresentam vieses conhecidos, entre eles o de posição: a preferência pela primeira ou pela segunda opção independentemente do conteúdo \cite{wang2023}. Uma salvaguarda usual é apresentar cada par nas duas ordens e verificar se a escolha se mantém.
+
+% ---------------------------------------------------------------------------
+% 3 Método
+% ---------------------------------------------------------------------------
+\section{Materiais e métodos}
+\label{sec:metodo}
+
+\subsection{Dados}
+
+O conjunto de dados contém fotografias de redações dissertativas manuscritas em português, organizadas por lote em diretórios \texttt{Lote=\textit{n}/imgs/}. Cada redação é identificada pelo par (\texttt{lote}, \texttt{image\_id}), que serve de chave para associar imagem, transcrição e, futuramente, nota humana. A Tabela~\ref{tab:dados} resume o inventário feito no notebook de entendimento dos dados.
+
+\begin{table}[H]
+\centering
+\caption{Inventário do conjunto de dados}
+\label{tab:dados}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X r}
+\toprule
+Item & Quantidade \\
+\midrule
+Imagens JPEG disponíveis & 764 \\
+Lotes com imagens (7 a 29) & 23 \\
+Transcrições humanas validadas (\texttt{words.csv}) & 975 \\
+Imagens com transcrição correspondente & 764 \\
+Transcrições de lotes sem imagem no conjunto atual & 211 \\
+Imagens com nota de professor & 0 \\
+\bottomrule
+\end{tabularx}
+\fonte{O autor, 2026.}
+\end{table}
+
+As fotografias têm resolução mediana de cerca de 8,9 megapixels e variam em orientação, contraste, enquadramento e densidade de escrita. O inventário verificou dimensões, orientação EXIF, duplicatas exatas, chaves duplicadas e a equivalência entre \texttt{words.csv} e \texttt{words.xlsx}. As transcrições de \texttt{words.csv} foram validadas por humanos e são a referência de leitura deste estudo. Não há, nesta cópia dos dados, notas atribuídas por professores. Para testar o fluxo de cálculo das métricas de nota, foi gerado o arquivo \texttt{notas\_sinteticas\_demo.csv}, com 764 notas aleatórias entre 0 e 10 (semente 42), marcadas como \texttt{SIMULADA\_ALEATORIA}; essas notas não foram usadas em nenhuma conclusão.
+
+\subsection{Caminhos de correção}
+
+Os três caminhos recebem a mesma imagem, a mesma rubrica e a mesma escala, e devolvem uma nota e uma justificativa em JSON validado por esquema. Notas fora da escala são rejeitadas.
+
+\begin{enumerate}
+  \item \textbf{Correção multimodal direta} (\texttt{direct\_multimodal}): a imagem e a rubrica são enviadas ao modelo visual, instruído a ler o conteúdo, não transcrever, não inferir trechos ilegíveis e justificar a nota pelos critérios.
+  \item \textbf{OCR do modelo e correção textual} (\texttt{model\_ocr}): o mesmo modelo visual transcreve a imagem, preservando erros, pontuação e parágrafos e marcando trechos ilegíveis como \texttt{[ilegível]}; em uma segunda chamada, o modelo recebe somente essa transcrição e a rubrica.
+  \item \textbf{Tesseract e correção textual} (\texttt{tesseract\_ocr}): o Tesseract, configurado para português, transcreve a imagem; o texto é corrigido pela mesma chamada textual do caminho anterior.
+\end{enumerate}
+
+Manter o mesmo modelo como corretor nos três caminhos isola, tanto quanto possível, o efeito de dar ao corretor a imagem ou apenas um texto, e o efeito da qualidade desse texto. A Figura~\ref{fig:fluxo} mostra o fluxo.
+
+\begin{figure}[H]
+\centering
+\caption{Fluxo experimental dos três caminhos e das validações}
+\label{fig:fluxo}
+\small
+\setlength{\fboxsep}{4pt}
+\begin{tabular}{c}
+\fbox{Imagem da redação (EXIF corrigido, RGB, lado maior $\leq$ 1.600 px)} \\[2pt]
+$\downarrow$ \\[2pt]
+\begin{tabular}{ccc}
+\fbox{\parbox{3.9cm}{\centering Modelo visual\\$\rightarrow$ nota e justificativa}} &
+\fbox{\parbox{3.9cm}{\centering Modelo visual: OCR\\$\rightarrow$ modelo: nota pelo texto}} &
+\fbox{\parbox{3.9cm}{\centering Tesseract: OCR\\$\rightarrow$ modelo: nota pelo texto}}
+\end{tabular} \\[2pt]
+$\downarrow$ \\[2pt]
+\fbox{\parbox{12.5cm}{\centering Transcrições comparadas a \texttt{words.csv} (CER, WER, similaridade)\\
+Pares de avaliações julgados por \modelo{gemma3:4b} (condições visual e assistida)\\
+Notas comparadas a notas de professores (quando disponíveis)}}
+\end{tabular}
+\fonte{O autor, 2026.}
+\end{figure}
+
+\subsection{Modelos e ambiente de execução}
+
+Todos os modelos foram servidos pelo Ollama \cite{ollama} em contêiner, com temperatura zero. Como corretores e transcritores, foram avaliados \modelo{qwen3-vl:2b-instruct} (linha de base), \modelo{qwen3-vl:4b-instruct} \cite{qwen3vl} e \modelo{qwen2.5vl:3b} \cite{bai2025}. O \modelo{qwen3-vl:8b-instruct} foi incluído apenas em um piloto exploratório de compatibilidade. Como juiz, foi usado \modelo{gemma3:4b} \cite{gemma2025}, de outra família, para que o corretor não avaliasse as próprias saídas. Os digests dos modelos são gravados no manifesto de cada execução.
+
+O piloto inicial, de outubro de 2026, foi executado em um Mac mini M4 com 16 GB de memória. As execuções da versão 0.2.0 e o benchmark foram feitos em um notebook com processador Intel Core i7-11800H, 24 GB de memória e GPU NVIDIA GeForce RTX 3050 Laptop com 4 GB. O driver dessa GPU (CUDA 11.6) não atende ao Ollama, que exige CUDA 12; por isso, toda a inferência rodou em CPU, a cerca de 11 tokens por segundo no modelo de 2 bilhões de parâmetros. O contêiner do Ollama (versão 0.40.17) foi limitado a 9 GB de memória, com um único modelo carregado e uma única requisição por vez.
+
+\subsection{Pipeline}
+
+A pipeline, escrita em Python e executada por Docker Compose, tem um módulo por responsabilidade: carregamento e pareamento dos dados, cliente do Ollama, uma classe por caminho, validadores (referência humana, juiz visual e juiz assistido), armazenamento, comparação entre execuções e inspeção de transcrições. Cada execução grava em \texttt{data/experiments/pipeline/<execução>/} um manifesto com a configuração, o hash dessa configuração, os digests dos modelos e os hashes SHA-256 das imagens e de \texttt{words.csv}; um registro JSONL por inferência e por julgamento, com saída, duração, tokens, estado e erro; e um resumo agregado. Chamadas concluídas com a mesma configuração são reaproveitadas, o que permite retomar uma execução interrompida sem repetir trabalho. Uma configuração diferente exige um novo nome de execução, para não misturar resultados incompatíveis.
+
+A versão 0.2.0, descrita na Seção~\ref{sec:estabilizacao}, acrescentou o redimensionamento das imagens, limites de comprimento de saída, recuperação de laços de repetição, novas tentativas para falhas transitórias e uma segunda tentativa do Tesseract com rotação e binarização.
+
+\subsection{Métricas}
+
+\textbf{Transcrição.} CER e WER são calculados para cada transcrição contra a linha correspondente de \texttt{words.csv}. Antes da comparação, ambos os textos são normalizados para Unicode NFC, convertidos para minúsculas e têm espaços consecutivos colapsados; acentos e pontuação são mantidos. O texto completo é comparado, incluindo cabeçalho e marcas \texttt{[ilegível]}. As médias são reportadas por chamada e por resposta (média das repetições disponíveis de cada redação, depois média entre redações).
+
+\textbf{Similaridade e nota por similaridade.} Como medida complementar, a similaridade por caractere é definida como
+\begin{equation}
+  s = \max\left(0,\ 1 - \frac{d_{\mathrm{Lev}}(h, r)}{\max(|h|, |r|)}\right),
+\end{equation}
+em que $h$ é a transcrição automática, $r$ a referência e $d_{\mathrm{Lev}}$ a distância de Levenshtein. A similaridade é convertida linearmente para a escala de notas, $\textit{nota} = \textit{mín} + s\,(\textit{máx} - \textit{mín})$, com escala padrão de 0 a 10. Transcrição vazia recebe $s = 0$. Essa nota mede apenas a fidelidade da leitura, não o mérito da redação. Na comparação entre modelos, também é reportada uma versão por intenção de tratar (ITT), que conta as falhas de OCR como similaridade zero.
+
+\textbf{Notas.} Quando houver notas de professores, serão calculados correlação de Pearson e de Spearman, ICC, erro absoluto médio (MAE), raiz do erro quadrático médio (RMSE), viés médio e análise de Bland--Altman, agregando as repetições por redação para evitar pseudorreplicação. Nesta etapa, as notas automáticas são descritas apenas quanto à média, à dispersão e à estabilidade entre repetições.
+
+\textbf{Custo e estabilidade.} São registrados o número de chamadas, os tokens de entrada e saída, a duração de cada etapa, a taxa de sucesso, as paradas por comprimento e os laços detectados. O custo de API é zero; energia e desgaste de hardware não foram contabilizados.
+
+\subsection{Juiz LLM}
+
+Para cada redação, repetição e par de caminhos, o juiz recebe a imagem, a rubrica e as duas avaliações (nota e justificativa), identificadas apenas como A e B, sem o nome do caminho. A instrução pede que escolha a avaliação mais defensável, que não favoreça a primeira opção, a justificativa mais longa ou a nota mais alta, e que responda ``empate'' ou ``indeterminável'' quando for o caso. A ordem A/B é invertida entre as duas repetições. Há duas condições: \textbf{visual}, só com a imagem; e \textbf{assistida}, em que a transcrição humana de \texttt{words.csv} é acrescentada para ajudar a leitura, com a ressalva explícita de que ela não indica nota nem vencedor. O juiz é uma análise exploratória e não substitui a referência humana.
+
+\subsection{Desenho do benchmark}
+
+Após a estabilização, os modelos foram comparados em uma amostra fixa de 120 imagens (\texttt{benchmark\_amostra.csv}), sorteada com semente 42 e estratificada em dois grupos:
+
+\begin{itemize}
+  \item \textbf{difícil} (40 imagens): redações em que o OCR do modelo falhou nas duas repetições da primeira execução completa ou em que o Tesseract devolveu texto vazio;
+  \item \textbf{representativo} (80 imagens): sorteio proporcional por lote entre as demais redações, de modo que suas médias estimem o conjunto inteiro.
+\end{itemize}
+
+Cada modelo executou os três caminhos com duas repetições por imagem (720 inferências por modelo) e, em seguida, o juiz julgou os três pares de caminhos nas duas condições. Todas as execuções usaram a mesma rubrica de demonstração: ``atribua de 0 a 10 considerando adequação ao tema, clareza e coerência do texto''.
+
+% ---------------------------------------------------------------------------
+% 4 Resultados
+% ---------------------------------------------------------------------------
+\section{Resultados}
+\label{sec:resultados}
+
+Os resultados são apresentados na ordem em que foram obtidos, porque as falhas de cada etapa motivaram as mudanças da seguinte.
+
+\subsection{Piloto técnico}
+
+O primeiro piloto, de outubro de 2026, executou os caminhos direto e por transcrição do modelo sobre três redações, com duas repetições, usando \modelo{qwen3-vl:2b-instruct}. As 18 inferências terminaram com sucesso. As notas foram constantes entre repetições, mas a correção direta deu nota 7 às três redações, enquanto a correção pela transcrição deu 3, 2 e 6. O juiz escolheu a opção A nas seis consultas; como a ordem foi invertida entre repetições, isso resultou em três votos para cada caminho. O piloto validou o fluxo e revelou, já com seis julgamentos, o viés de posição do juiz.
+
+\subsection{Primeira execução completa}
+
+A execução \texttt{all\_lots\_pipeline\_01}, concluída no fim de outubro de 2026, aplicou os três caminhos às 764 imagens, com duas repetições, totalizando 4.584 inferências. A Tabela~\ref{tab:falhas} resume as falhas.
+
+\begin{table}[H]
+\centering
+\caption{Falhas de inferência da primeira execução completa (pipeline 0.1)}
+\label{tab:falhas}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X r}
+\toprule
+Causa & Chamadas \\
+\midrule
+Parada por comprimento (\texttt{done\_reason=length}) & 559 \\
+HTTP 500: processo do modelo encerrado inesperadamente & 151 \\
+HTTP 500: \texttt{unexpected EOF} & 39 \\
+Tesseract sem texto (8 imagens, 2 repetições) & 16 \\
+Limite de repetição de tokens & 8 \\
+\midrule
+Total (16,9\% de 4.584) & 773 \\
+\bottomrule
+\end{tabularx}
+\fonte{O autor, 2026.}
+\end{table}
+
+As falhas ocorreram em todas as etapas: 433 na correção direta, 220 no OCR do modelo, 104 na correção textual e 16 no Tesseract. O juiz teve outras 154 falhas e 2.744 julgamentos foram pulados por falta de uma das avaliações. Os registros do Ollama mostraram processos encerrados com \texttt{signal: killed} e o contador de memória do contêiner registrou 236 encerramentos por falta de memória, o que aponta pressão de memória como causa das falhas HTTP 500. Ao todo, 75 imagens ficaram sem nenhuma transcrição do modelo; a inspeção visual mostrou que todas contêm escrita legível, e 68 delas falharam por comprimento nas duas repetições, indicando um problema sistemático, não aleatório.
+
+Mesmo com essas falhas, a comparação das transcrições disponíveis foi clara: o OCR do modelo teve CER médio de 0,113 e WER de 0,250 em 689 redações, contra CER de 0,644 e WER de 0,946 do Tesseract nas 764. As notas, atribuídas com a rubrica de demonstração, não puderam ser validadas.
+
+\subsection{Diagnóstico e estabilização (pipeline 0.2.0)}
+\label{sec:estabilizacao}
+
+Um teste de fumaça reproduziu as paradas por comprimento e mostrou sua causa: laços de repetição da decodificação gulosa. Em um dos casos, a justificativa da correção direta repetiu a frase ``A resposta é bem escrita e apresenta uma boa estrutura e coerência'' até atingir 2.048 tokens. Sem limite de saída, a primeira execução deixava o laço seguir até esgotar o contexto de 8.192 tokens, o que também explicava o tempo e a memória excessivos. Além disso, as fotos chegavam ao modelo em resolução cheia; o codificador do Qwen3-VL as reduz a 4 megapixels, cerca de 4 mil tokens visuais por imagem. Limitando o lado maior a 1.600 pixels, a imagem passa a ocupar cerca de 1,9 mil tokens. A versão 0.2.0 incorporou as seguintes mudanças:
+
+\begin{itemize}
+  \item redimensionamento das imagens para lado maior de 1.600 pixels;
+  \item limite de 2.048 tokens de saída e comprimento máximo da justificativa no esquema JSON (800 caracteres no corretor e 600 no juiz);
+  \item em laço detectado no OCR, nova tentativa com penalidade de repetição de 1,15; em saída realmente longa, limite de saída dobrado; em estouro de contexto, contexto acrescido de 4.096 tokens;
+  \item novas tentativas após 5, 15 e 45 segundos para HTTP 500 e conexões interrompidas;
+  \item Ollama fixado na versão 0.40.17, com limite de memória, um modelo carregado por vez e reinício automático;
+  \item no Tesseract, quando a saída é vazia, nova tentativa com rotação detectada por OSD e binarização em modo \texttt{--psm 6}.
+\end{itemize}
+
+A versão foi validada em um piloto com as 81 imagens problemáticas da primeira execução, usando \modelo{qwen3-vl:2b-instruct}. A correção direta, antes a etapa com mais falhas, concluiu 162 de 162 chamadas; o OCR do modelo concluiu 149 de 162, com 13 falhas restantes (11 por comprimento); e não houve nenhuma falha HTTP 500. Nessas imagens difíceis, o OCR do modelo teve CER de 0,201 e o Tesseract, de 0,741. Diante disso, decidiu-se descartar a primeira execução e refazer as comparações com a nova versão, sobre a amostra fixa descrita na Seção~\ref{sec:metodo}.
+
+\subsection{Benchmark de modelos Qwen}
+
+\subsubsection{Cobertura, falhas e tempo}
+
+A Tabela~\ref{tab:cobertura} mostra a taxa de sucesso e a duração média das chamadas por modelo e caminho na amostra de 120 imagens. O Tesseract não depende do modelo; suas pequenas diferenças de tempo refletem apenas a carga da máquina.
+
+\begin{table}[H]
+\centering
+\caption{Taxa de sucesso e duração média por chamada no benchmark (240 chamadas por célula)}
+\label{tab:cobertura}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X ccc ccc}
+\toprule
+ & \multicolumn{3}{c}{Taxa de sucesso} & \multicolumn{3}{c}{Duração média (s)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Modelo & Direta & OCR modelo & Tesseract & Direta & OCR modelo & Tesseract \\
+\midrule
+\modelo{qwen3-vl:2b} & 1,000 & 0,971 & 1,000 & 33,2 & 85,1 & 10,0 \\
+\modelo{qwen3-vl:4b} & 1,000 & 0,992 & 1,000 & 46,1 & 104,6 & 10,2 \\
+\modelo{qwen2.5vl:3b} & 1,000 & 0,992 & 1,000 & 43,2 & 49,6 & 10,6 \\
+\bottomrule
+\end{tabularx}
+\fonte{O autor, 2026.}
+\end{table}
+
+A correção direta teve 100\% de sucesso em todos os modelos. Todas as falhas restantes foram paradas por comprimento no OCR do modelo, associadas a laços: 7 no \modelo{qwen3-vl:2b} e 2 em cada um dos demais. Não houve falha HTTP 500. O caminho por OCR do modelo foi o mais lento, porque soma duas chamadas e porque a transcrição gera muitos tokens; no estrato difícil, o OCR do \modelo{qwen3-vl:4b} levou em média 152 segundos por chamada. O \modelo{qwen2.5vl:3b} foi o mais rápido nesse caminho.
+
+\subsubsection{Qualidade da transcrição}
+
+A Tabela~\ref{tab:cer} e a Figura~\ref{fig:cer} apresentam o erro das transcrições contra \texttt{words.csv}. O Tesseract tem os mesmos valores nas três execuções porque sua saída é determinística.
+
+\begin{table}[H]
+\centering
+\caption{Erro de transcrição por chamada contra a transcrição humana, por estrato}
+\label{tab:cer}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X cc cc cc}
+\toprule
+ & \multicolumn{2}{c}{Difícil (80)} & \multicolumn{2}{c}{Representativo (160)} & \multicolumn{2}{c}{Todos (240)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Transcritor & CER & WER & CER & WER & CER & WER \\
+\midrule
+\modelo{qwen3-vl:2b} & \textbf{0,253} & \textbf{0,445} & \textbf{0,109} & \textbf{0,243} & \textbf{0,156} & \textbf{0,309} \\
+\modelo{qwen2.5vl:3b} & 0,339 & 0,487 & 0,131 & 0,267 & 0,199 & 0,339 \\
+\modelo{qwen3-vl:4b} & 0,413 & 0,586 & 0,274 & 0,395 & 0,320 & 0,457 \\
+Tesseract & 0,749 & 1,036 & 0,633 & 0,935 & 0,672 & 0,969 \\
+\bottomrule
+\end{tabularx}
+\fonte{O autor, 2026.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{CER e WER médios por transcritor na amostra completa}
+\label{fig:cer}
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=0.92\textwidth,
+  height=6.2cm,
+  bar width=14pt,
+  ymin=0, ymax=1.1,
+  ylabel={Taxa de erro},
+  symbolic x coords={q2b,q25,q4b,tess}, xticklabels={qwen3-vl:2b,qwen2.5vl:3b,qwen3-vl:4b,Tesseract},
+  xtick=data,
+  x tick label style={font=\small\ttfamily},
+  enlarge x limits=0.18,
+  legend style={at={(0.02,0.98)},anchor=north west,font=\small,draw=none},
+  nodes near coords,
+  nodes near coords style={font=\scriptsize,/pgf/number format/fixed,/pgf/number format/precision=2},
+  ymajorgrids, grid style={gray!25},
+]
+\addplot[fill=blue!55,draw=blue!70] coordinates {(q2b,0.156) (q25,0.199) (q4b,0.320) (tess,0.672)};
+\addplot[fill=orange!65,draw=orange!80] coordinates {(q2b,0.309) (q25,0.339) (q4b,0.457) (tess,0.969)};
+\legend{CER, WER}
+\end{axis}
+\end{tikzpicture}
+\fonte{O autor, 2026.}
+\end{figure}
+
+Os três modelos visuais erraram muito menos que o Tesseract. No estrato representativo, o \modelo{qwen3-vl:2b} teve CER de 0,109, o que corresponde a uma similaridade média por caractere de 0,893 e a uma nota por similaridade de 8,77 em 10; o Tesseract ficou em 0,387 de similaridade. O resultado mais inesperado é a ordem entre os modelos: o menor, com 2 bilhões de parâmetros, teve o menor erro, e o \modelo{qwen3-vl:4b} o maior entre eles. Contando as falhas de OCR como similaridade zero, a vantagem do \modelo{qwen3-vl:2b} diminui (similaridade ITT de 0,826 contra 0,796 do \modelo{qwen2.5vl:3b} e 0,732 do \modelo{qwen3-vl:4b}), mas a ordem se mantém. As redações difíceis mantêm a ordem e ampliam os erros de todos os transcritores.
+
+A média esconde casos individuais frágeis. Na primeira execução, o OCR do modelo transcreveu algumas redações sem nenhum erro e outras com CER acima de 0,85, com erros fortes no cabeçalho e no tema; o Tesseract variou de transcrições exatas a CER de 1,39, quando insere mais texto espúrio do que lê. Como a métrica compara o texto inteiro, erros no cabeçalho também contam.
+
+\subsubsection{Notas atribuídas com a rubrica de demonstração}
+
+A Tabela~\ref{tab:notas} descreve as notas produzidas. Como a rubrica é de demonstração e não há notas de professores, esses números mostram apenas como cada caminho se comporta, não qual acerta.
+
+\begin{table}[H]
+\centering
+\caption{Média (desvio-padrão) das notas e proporção de redações com nota idêntica nas duas repetições}
+\label{tab:notas}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X ccc ccc}
+\toprule
+ & \multicolumn{3}{c}{Nota média (desvio-padrão)} & \multicolumn{3}{c}{Repetições idênticas} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Modelo & Direta & OCR modelo & Tesseract & Direta & OCR modelo & Tesseract \\
+\midrule
+\modelo{qwen3-vl:2b} & 7,56 (0,50) & 4,30 (1,99) & 1,94 (1,49) & 94\% & 94\% & 94\% \\
+\modelo{qwen3-vl:4b} & 5,69 (0,74) & 3,71 (1,64) & 0,35 (1,24) & 97\% & 99\% & 100\% \\
+\modelo{qwen2.5vl:3b} & 6,70 (0,63) & 5,95 (1,73) & 1,29 (1,77) & 91\% & 93\% & 97\% \\
+\bottomrule
+\end{tabularx}
+\fonte{O autor, 2026.}
+\end{table}
+
+Três padrões aparecem nos três modelos. Primeiro, a correção direta dá notas altas e pouco variadas (desvio-padrão entre 0,50 e 0,74), comportamento compatível com um modelo que atribui uma nota ``segura'' sem discriminar as redações. Segundo, a correção pela transcrição do modelo dá notas mais baixas e mais dispersas. Terceiro, a correção pela transcrição do Tesseract dá notas muito baixas, o que indica que o corretor penaliza o texto ruidoso do OCR como se fosse erro do estudante: a qualidade da transcrição contamina a nota. As notas foram estáveis entre repetições, com 91\% a 100\% das redações recebendo a mesma nota nas duas chamadas, como esperado com temperatura zero. O nível das notas também muda com o modelo: a mesma redação, pelo mesmo caminho, recebe em média quase dois pontos a menos do \modelo{qwen3-vl:4b} que do \modelo{qwen3-vl:2b} na correção direta.
+
+\subsubsection{Juiz LLM}
+
+O juiz produziu 706 julgamentos válidos por condição na execução do \modelo{qwen3-vl:2b} e 716 em cada uma das outras duas; os pares restantes foram pulados por falta de uma das avaliações. A Figura~\ref{fig:posicao} mostra a proporção de julgamentos em que o juiz escolheu a opção A.
+
+\begin{figure}[H]
+\centering
+\caption{Proporção de julgamentos em que o juiz escolheu a opção A, por condição}
+\label{fig:posicao}
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=0.92\textwidth,
+  height=6cm,
+  bar width=16pt,
+  ymin=0, ymax=110,
+  ylabel={\% de escolhas da opção A},
+  symbolic x coords={q2b,q4b,q25}, xticklabels={qwen3-vl:2b,qwen3-vl:4b,qwen2.5vl:3b},
+  xtick=data,
+  x tick label style={font=\small\ttfamily},
+  enlarge x limits=0.25,
+  legend style={at={(0.98,0.98)},anchor=north east,font=\small,draw=none},
+  nodes near coords,
+  nodes near coords style={font=\scriptsize,/pgf/number format/fixed,/pgf/number format/precision=1},
+  ymajorgrids, grid style={gray!25},
+  extra y ticks={50}, extra y tick style={grid=major,grid style={dashed,black!60}},
+]
+\addplot[fill=red!55,draw=red!70] coordinates {(q2b,91.4) (q4b,94.4) (q25,93.9)};
+\addplot[fill=teal!55,draw=teal!70] coordinates {(q2b,74.1) (q4b,75.8) (q25,73.9)};
+\legend{Visual, Assistida}
+\end{axis}
+\end{tikzpicture}
+\fonte{O autor, 2026. A linha tracejada marca 50\%.}
+\end{figure}
+
+Na condição visual, o juiz escolheu a opção A em 91,4\% a 94,4\% dos julgamentos e a opção B em no máximo 20 de cerca de 710, apesar de a instrução pedir explicitamente que não favorecesse a primeira opção. Como cada par aparece nas duas ordens, essa preferência por posição se converte em votos quase iguais para os três caminhos (por exemplo, 221, 226 e 218 vitórias na execução do \modelo{qwen3-vl:2b}), inclusive contra o Tesseract, cujo CER é quatro vezes maior. Nessa condição, os votos do juiz não carregam informação sobre a qualidade das avaliações. Na condição assistida, o viés de posição persiste, mas é menor (74\% a 76\% de escolhas da opção A), e os votos passam a discriminar os caminhos (Tabela~\ref{tab:juiz}).
+
+\begin{table}[H]
+\centering
+\caption{Vitórias por caminho na condição assistida pela transcrição humana}
+\label{tab:juiz}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X ccccc}
+\toprule
+Modelo corretor & Direta & OCR modelo & Tesseract & Empate & Indeterminável \\
+\midrule
+\modelo{qwen3-vl:2b} & 279 & 207 & 150 & 61 & 9 \\
+\modelo{qwen3-vl:4b} & 287 & 236 & 156 & 32 & 5 \\
+\modelo{qwen2.5vl:3b} & 264 & 258 & 152 & 40 & 2 \\
+\bottomrule
+\end{tabularx}
+\fonte{O autor, 2026.}
+\end{table}
+
+Nos confrontos diretos da condição assistida, a correção direta venceu a correção via Tesseract com folga (150 a 77, 167 a 61 e 157 a 72, respectivamente para \modelo{qwen3-vl:2b}, \modelo{qwen3-vl:4b} e \modelo{qwen2.5vl:3b}), e o OCR do modelo também venceu o Tesseract (114 a 73, 129 a 95 e 147 a 80). Entre a correção direta e a mediada pelo OCR do modelo, o resultado foi equilibrado: 129 a 93, 120 a 107 e 107 a 111. O vencedor coincidiu entre as duas condições em 70,3\% a 75,6\% dos pares, concordância inflada pelo fato de que, na condição visual, o vencedor é quase sempre a opção A.
+
+% ---------------------------------------------------------------------------
+% 5 Discussão
+% ---------------------------------------------------------------------------
+\section{Discussão}
+\label{sec:discussao}
+
+O resultado mais robusto do trabalho diz respeito à leitura dos manuscritos. Em todas as execuções e em ambos os estratos, os modelos visuais locais transcreveram as redações com erro muito menor que o Tesseract. Isso tem consequência direta para o caminho mediado por transcrição: um OCR clássico, mesmo configurado para português, gera um texto tão ruidoso que o corretor passa a avaliar o ruído, como mostram as notas próximas de zero desse caminho. Para redações manuscritas, a escolha relevante não é entre OCR clássico e modelo visual, mas entre usar o modelo visual para transcrever ou para corrigir diretamente.
+
+A superioridade do \modelo{qwen3-vl:2b} sobre o \modelo{qwen3-vl:4b} na transcrição contraria a expectativa de que modelos maiores leiam melhor. Uma hipótese, ainda não verificada, é que o modelo maior normalize ou reescreva mais o texto, corrigindo desvios do estudante ou completando trechos, o que aumenta o CER contra uma referência que preserva os erros originais. A inspeção qualitativa das transcrições e a classificação automática de saídas (vazia, truncada, laço, alucinada) disponível na pipeline são o caminho para testar essa hipótese.
+
+As notas mostram que os caminhos não são intercambiáveis: a correção direta tende a notas altas e homogêneas, e a correção pela transcrição tende a notas mais baixas e variadas. Sem notas de professores, não é possível dizer qual comportamento está mais próximo da avaliação humana; uma distribuição concentrada pode refletir tanto uma turma homogênea quanto um corretor pouco discriminativo. A alta estabilidade entre repetições, por sua vez, é esperada com temperatura zero e não indica validade.
+
+O juiz LLM ilustra os riscos de usar modelos como avaliadores. Na condição visual, o \modelo{gemma3:4b} praticamente ignorou o conteúdo e escolheu a primeira opção, mesmo instruído a não fazê-lo. A inversão sistemática da ordem foi o que permitiu detectar o problema; sem ela, os votos teriam sido lidos como preferência real. Com a transcrição humana, o juiz passou a discriminar e preferiu as avaliações baseadas em leituras melhores, o que é coerente com os resultados de CER. Ainda assim, nessa condição o juiz tem acesso à referência de leitura, o que favorece caminhos cuja justificativa se alinha a ela, e o viés de posição continua presente em cerca de três quartos das escolhas.
+
+\subsection{Limitações}
+
+\begin{itemize}
+  \item Não há notas de professores; a pergunta central, qual caminho concorda mais com a avaliação humana, permanece sem resposta.
+  \item A rubrica usada é de demonstração, genérica e diferente dos critérios reais de correção, como as competências do ENEM.
+  \item O benchmark usa 120 das 764 imagens, com um terço de casos difíceis selecionados a partir de falhas anteriores; os resultados do estrato representativo são os que estimam o conjunto inteiro.
+  \item Toda a inferência rodou em CPU, o que tornou as execuções longas (a etapa do juiz levou cerca de 14 horas por modelo) e torna os tempos específicos desta máquina.
+  \item O CER compara o texto inteiro, incluindo cabeçalho, e a referência preserva erros do estudante; transcritores que normalizam o texto são penalizados.
+  \item Só modelos da família Qwen foram comparados como corretores, e um único modelo foi usado como juiz.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+% 6 Considerações finais
+% ---------------------------------------------------------------------------
+\section{Considerações finais}
+\label{sec:conclusao}
+
+Este trabalho construiu e executou uma pipeline local e reprodutível para comparar três caminhos de correção automática de redações manuscritas, sem custo de API e sem enviar dados de estudantes a terceiros. Em relação aos objetivos propostos, conclui-se que:
+
+\begin{enumerate}
+  \item a pipeline executa os três caminhos sobre as mesmas imagens, registra configuração, custo e falhas, e permite retomar execuções; a versão 0.2.0 eliminou as falhas de transporte e reduziu as paradas por comprimento a casos isolados de OCR;
+  \item os modelos visuais locais transcrevem manuscritos muito melhor que o Tesseract (CER de 0,156 a 0,320, contra 0,672), e a transcrição ruidosa do Tesseract contamina a nota atribuída a partir dela;
+  \item entre os modelos testados, o menor, \modelo{qwen3-vl:2b-instruct}, foi o melhor transcritor, enquanto o \modelo{qwen2.5vl:3b} foi o mais rápido no caminho por transcrição;
+  \item o juiz LLM só produziu votos informativos quando recebeu a transcrição humana; na condição visual, seu viés de posição anulou a comparação;
+  \item a comparação das notas com a avaliação humana está preparada, mas depende das notas dos professores.
+\end{enumerate}
+
+Os próximos passos são: incorporar as notas dos professores (\texttt{notas\_humanas.csv}) e a rubrica real, e executar o modo de estudo; calcular correlação, ICC, MAE, RMSE, viés e Bland--Altman por caminho e por modelo; inspecionar qualitativamente as transcrições para entender por que o modelo maior erra mais; revisar o protocolo do juiz, avaliando outro modelo e calibrando o viés de posição; testar o Surya OCR como transcritor especializado; e, com a atualização do driver da GPU, repetir as execuções com aceleração e ampliar o benchmark para o conjunto completo.
+
+% ---------------------------------------------------------------------------
+% Referências
+% ---------------------------------------------------------------------------
+\secaosemnumero{REFERÊNCIAS}
+
+\begin{singlespace}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{10pt}
+\raggedright
+
+\renewcommand{\cite}[1]{\citeauthorabnt{#1}}
+
+ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. \textbf{NBR 6022}: informação e documentação: artigo em publicação periódica técnica e/ou científica: apresentação. Rio de Janeiro, 2018.
+
+ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. \textbf{NBR 6024}: informação e documentação: numeração progressiva das seções de um documento: apresentação. Rio de Janeiro, 2012.
+
+ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. \textbf{NBR 6028}: informação e documentação: resumo, resenha e recensão: apresentação. Rio de Janeiro, 2021.
+
+BAI, S. \textit{et al.} Qwen2.5-VL technical report. \textbf{arXiv preprint}, arXiv:2502.13923, 2025. Disponível em: \url{https://arxiv.org/abs/2502.13923}. Acesso em: 29 nov. 2026.
+
+BLAND, J. M.; ALTMAN, D. G. Statistical methods for assessing agreement between two methods of clinical measurement. \textbf{The Lancet}, v. 327, n. 8476, p. 307--310, 1986.
+
+GEMMA TEAM. Gemma 3 technical report. \textbf{arXiv preprint}, arXiv:2503.19786, 2025. Disponível em: \url{https://arxiv.org/abs/2503.19786}. Acesso em: 29 nov. 2026.
+
+HOLTZMAN, A. \textit{et al.} The curious case of neural text degeneration. In: INTERNATIONAL CONFERENCE ON LEARNING REPRESENTATIONS, 8., 2020. \textbf{Proceedings} [...]. 2020.
+
+LEVENSHTEIN, V. I. Binary codes capable of correcting deletions, insertions, and reversals. \textbf{Soviet Physics Doklady}, v. 10, n. 8, p. 707--710, 1966.
+
+OLLAMA. \textbf{Ollama}: get up and running with large language models. 2026. Disponível em: \url{https://ollama.com}. Acesso em: 29 nov. 2026.
+
+QWEN TEAM. \textbf{Qwen3-VL}. 2025. Disponível em: \url{https://ollama.com/library/qwen3-vl}. Acesso em: 29 nov. 2026.
+
+SHERMIS, M. D.; BURSTEIN, J. (ed.). \textbf{Handbook of automated essay evaluation}: current applications and new directions. New York: Routledge, 2013.
+
+SHROUT, P. E.; FLEISS, J. L. Intraclass correlations: uses in assessing rater reliability. \textbf{Psychological Bulletin}, v. 86, n. 2, p. 420--428, 1979.
+
+SMITH, R. An overview of the Tesseract OCR engine. In: INTERNATIONAL CONFERENCE ON DOCUMENT ANALYSIS AND RECOGNITION, 9., 2007, Curitiba. \textbf{Proceedings} [...]. Los Alamitos: IEEE, 2007. p. 629--633.
+
+WANG, P. \textit{et al.} Large language models are not fair evaluators. \textbf{arXiv preprint}, arXiv:2305.17926, 2023. Disponível em: \url{https://arxiv.org/abs/2305.17926}. Acesso em: 29 nov. 2026.
+
+ZHENG, L. \textit{et al.} Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. In: CONFERENCE ON NEURAL INFORMATION PROCESSING SYSTEMS, 37., 2023. \textbf{Advances in Neural Information Processing Systems}, v. 36, 2023.
+\end{singlespace}
+
+% ---------------------------------------------------------------------------
+% Glossário
+% ---------------------------------------------------------------------------
+\secaosemnumero{GLOSSÁRIO}
+
+\begin{description}[leftmargin=0pt,labelsep=0.5em]
+  \item[CER] Taxa de erro de caracteres: distância de Levenshtein entre transcrição e referência, em caracteres, dividida pelo comprimento da referência.
+  \item[Decodificação gulosa] Geração em que o modelo escolhe sempre o token mais provável; corresponde à temperatura zero.
+  \item[Digest] Hash que identifica de forma única a versão de um modelo baixado.
+  \item[ITT] Intenção de tratar: agregação que conta as falhas como resultado nulo em vez de excluí-las.
+  \item[LLM] Modelo de linguagem de grande porte (\textit{large language model}).
+  \item[OCR] Reconhecimento óptico de caracteres.
+  \item[Ollama] Servidor que executa modelos de linguagem localmente e os expõe por uma API HTTP.
+  \item[Viés de posição] Tendência de um juiz LLM a preferir uma opção pela ordem em que aparece, e não pelo conteúdo.
+  \item[WER] Taxa de erro de palavras: análoga ao CER, calculada sobre palavras.
+\end{description}
+
+% ---------------------------------------------------------------------------
+% Apêndices
+% ---------------------------------------------------------------------------
+\secaosemnumero{APÊNDICE A -- INSTRUÇÕES DOS MODELOS}
+
+\begin{singlespace}
+\small
+\noindent\textbf{Correção direta.} ``Avalie diretamente a resposta manuscrita conforme a rubrica. Leia o conteúdo visível, não transcreva a resposta no resultado, não infira conteúdo ilegível e justifique a nota com base nos critérios. Responda somente no JSON do esquema.'' Seguem a escala e a rubrica.
+
+\vspace{6pt}
+\noindent\textbf{Transcrição pelo modelo.} ``Transcreva fielmente a resposta manuscrita em português. Preserve erros, pontuação e parágrafos quando legíveis. Não corrija, resuma, avalie nem invente trechos. Marque partes ilegíveis com [ilegível]. Responda somente com a transcrição.''
+
+\vspace{6pt}
+\noindent\textbf{Juiz.} ``Você é um avaliador independente de respostas manuscritas em português. Compare as duas avaliações com a rubrica e escolha a mais defensável com base no conteúdo legível e nos critérios. Não favoreça a primeira opção, uma justificativa mais longa ou uma nota mais alta. Use `empate' se ambas forem igualmente defensáveis e `indeterminavel' se não for possível decidir. Explique a evidência em até duas frases e responda somente no JSON do esquema.'' Seguem a rubrica, a escala e as avaliações A e B. Na condição assistida, acrescenta-se: ``Uma transcrição humana validada é fornecida para ajudar a ler o manuscrito. Use-a para esclarecer palavras; não a trate como nota ou indicação de vencedor.''
+
+\vspace{6pt}
+\noindent\textbf{Rubrica de demonstração.} ``Rubrica de demonstração, sem validade para o estudo: atribua de 0 a 10 considerando adequação ao tema, clareza e coerência do texto.''
+\end{singlespace}
+
+\secaosemnumero{APÊNDICE B -- REPRODUÇÃO DOS EXPERIMENTOS}
+
+\begin{singlespace}
+\small
+\noindent Com Docker e Docker Compose instalados, sem outras dependências no host:
+
+\begin{verbatim}
+# Execução completa (todas as imagens, duas repetições)
+docker compose run --rm pipeline
+
+# Execução reduzida
+docker compose run --rm pipeline --run-name demo_3 --limit 3
+
+# Benchmark Qwen na amostra fixa (opcional: --with-8b, --gpu)
+utils/run_benchmark.sh
+
+# Retomar a etapa do juiz, ignorando chamadas que falharam
+utils/run_all.sh --from judge --skip-failed
+
+# Estudo real, com notas humanas e rubrica
+docker compose run --rm pipeline --real \
+    --rubric "Critérios reais de correção" --run-name estudo_01
+\end{verbatim}
+
+\noindent Os resultados ficam em \texttt{data/experiments/pipeline/<execução>/} (\texttt{config.json}, \texttt{predictions.jsonl}, \texttt{judge.jsonl}, \texttt{human\_metrics.json}, \texttt{inspecao\_ocr.csv} e \texttt{summary.json}). A comparação entre modelos é gerada por \texttt{python -m pipeline.compare} em \texttt{benchmark\_comparacao.csv} e \texttt{.md}.
+\end{singlespace}
+
+\end{document}
