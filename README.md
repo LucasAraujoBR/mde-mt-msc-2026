@@ -32,9 +32,10 @@ As notas dos avaliadores humanos ainda precisam ser adicionadas ao projeto. Elas
 │   ├── Lote=*/imgs/*.jpeg
 │   ├── words.csv
 │   ├── words.xlsx
-│   └── notas_sinteticas_demo.csv
+│   ├── notas_sinteticas_demo.csv
+│   ├── benchmark_amostra.csv
+│   └── amostra_piloto_falhas.csv
 ├── docs/
-│   └── project.md
 ├── notebooks/
 │   ├── 01_entendimento_dos_dados.ipynb
 │   ├── 02_experimento_correcao.ipynb
@@ -42,8 +43,16 @@ As notas dos avaliadores humanos ainda precisam ser adicionadas ao projeto. Elas
 ├── pipeline/
 │   ├── approaches/
 │   ├── validators/
-│   └── main.py
+│   ├── main.py
+│   ├── compare.py
+│   └── inspect_run.py
+├── utils/
+│   ├── build_benchmark_sample.py
+│   ├── run_benchmark.sh
+│   └── run_all.sh
+├── slide/
 ├── compose.yaml
+├── compose.gpu.yaml
 ├── requirements.txt
 └── README.md
 ```
@@ -146,24 +155,57 @@ Também serão registrados:
 
 Antes dos testes com os modelos, as imagens devem ser normalizadas quanto à orientação EXIF. Imagens duplicadas, muito longas, de baixa resolução ou em escala de cinza devem ser identificadas para análise específica.
 
-## Situação atual
+## Resultados do benchmark Qwen (pipeline 0.2.0)
 
-A pipeline 0.2.0 corrige as falhas da primeira execução completa: os erros por comprimento eram loops de repetição da decodificação gulosa, agravados pelas fotos enviadas em resolução cheia. O plano em andamento está em [docs/superpowers/plans/2026-11-21-estabilizacao-e-benchmark-qwen.md](docs/superpowers/plans/2026-11-21-estabilizacao-e-benchmark-qwen.md).
+A pipeline 0.2.0 corrige as falhas da primeira execução completa: os erros por comprimento eram loops de repetição da decodificação gulosa, agravados pelas fotos enviadas em resolução cheia. O plano da rodada está em [docs/superpowers/plans/2026-11-21-estabilizacao-e-benchmark-qwen.md](docs/superpowers/plans/2026-11-21-estabilizacao-e-benchmark-qwen.md).
 
-O benchmark compara `qwen3-vl:2b-instruct` (linha de base), `qwen3-vl:4b-instruct`, `qwen2.5vl:3b` e, de forma exploratória, `qwen3-vl:8b-instruct` na amostra fixa `data/benchmark_amostra.csv`:
+A amostra fixa [data/benchmark_amostra.csv](data/benchmark_amostra.csv) tem 120 imagens: 40 do estrato `dificil` (imagens que falharam na primeira execução) e 80 do estrato `representativo` (sorteadas por lote, proporcionalmente). Cada modelo corretor rodou duas repetições (240 chamadas por abordagem), com `gemma3:4b` como juiz. A execução terminou em 29/11/2026, somente em CPU.
+
+### Transcrição (abordagem `model_ocr`, todos os estratos)
+
+| Modelo | Falhas de OCR | Loops | CER | WER | Similaridade* | Tempo médio (s) |
+|---|---|---|---|---|---|---|
+| `qwen3-vl:2b-instruct` | 2,9% | 7 | **0,156** | **0,309** | **0,826** | 85,1 |
+| `qwen2.5vl:3b` | 0,8% | 2 | 0,199 | 0,339 | 0,796 | **49,6** |
+| `qwen3-vl:4b-instruct` | 0,8% | 2 | 0,320 | 0,457 | 0,732 | 104,6 |
+| Tesseract (referência) | 0,0% | 0 | 0,672 | 0,969 | 0,344 | 10,2 |
+
+\* Similaridade com a transcrição de `words.csv`, contando cada falha de OCR como 0.
+
+No estrato `representativo`, o `qwen3-vl:2b-instruct` tem CER de 0,109 e o `qwen2.5vl:3b`, de 0,131. No estrato `dificil`, os valores sobem para 0,253 e 0,339. Nenhum modelo falhou na correção direta da imagem (`direct_multimodal`).
+
+Principais conclusões:
+
+- O `qwen3-vl:2b-instruct` transcreve melhor. Ele também concentra a maior parte dos loops que ainda restam (7 de 240 chamadas).
+- O `qwen2.5vl:3b` fica perto em qualidade, é o mais estável e o mais rápido dos três.
+- O `qwen3-vl:4b-instruct` é pior e mais lento que o 2b nesta tarefa: o tamanho maior não melhorou a transcrição.
+- O Tesseract fica muito abaixo dos modelos visuais em letra manuscrita.
+
+### Juiz LLM
+
+Na condição `visual`, o juiz escolhe a resposta apresentada na posição A em cerca de 97% dos casos. Por isso, ele divide os votos quase meio a meio até no par `model_ocr` × `tesseract_ocr`, embora o CER do Tesseract seja muito maior. **Os votos dessa condição não devem ser usados como evidência.**
+
+Na condição `assistido_transcricao`, o juiz discrimina. Ele prefere `model_ocr` ao Tesseract (129–147 contra 73–95 votos, conforme o modelo corretor) e `direct_multimodal` ao Tesseract (150–167 contra 61–77). Os votos entre `direct_multimodal` e `model_ocr` ficam próximos do empate. A concordância entre as duas condições fica entre 70% e 76%.
+
+As notas ainda usam a rubrica de demonstração, então nenhum resultado acima mede a qualidade da correção.
+
+### Como reproduzir
 
 ```bash
-utils/run_benchmark.sh            # acrescente --with-8b e/ou --gpu quando aplicável
+utils/run_all.sh                       # piloto, benchmark, inspeção, juiz e comparação
+utils/run_all.sh --from judge --skip-failed   # retoma apenas a etapa do juiz
 ```
 
-Ainda faltam as notas humanas (`data/notas_humanas.csv`) e a rubrica real. O Surya OCR fica para uma rodada posterior.
+Use `--gpu` quando houver GPU NVIDIA. A comparação fica em `data/experiments/pipeline/benchmark_comparacao.md`; os votos do juiz ficam em `judge_vote_counts`, no `summary.json` de cada `bench_*`.
 
+## Próximos passos
 
+- Incluir as notas humanas (`data/notas_humanas.csv`) e a rubrica real, para medir a concordância das notas.
+- Corrigir o viés de posição do juiz na condição visual (por exemplo, alternar a ordem A/B e exigir consistência) ou trocar o modelo juiz.
+- Reduzir os loops restantes do `qwen3-vl:2b-instruct` e testar novos parâmetros de decodificação.
+- Avaliar o [Surya OCR](https://huggingface.co/datalab-to/surya-ocr-2.5) como alternativa de OCR em uma rodada posterior.
 
-
-# Novo modelo para testar https://huggingface.co/datalab-to/surya-ocr-2.5 e continuar benchmark apenas com os modelos qwen que mostrei para o professor. Ele também ficou de me mandar as notas. Vou seguir ajustando os modelos, testando novos parametros e o juiz. Alem disso ajustar os que tiverram erro no meu processamento 
-
-
+## Referências de modelos
 
 - [Qwen3-VL no Ollama](https://ollama.com/library/qwen3-vl) — tags, tamanhos, capacidades visuais e runtime mínimo publicado.
 - [GLM-OCR no Ollama](https://ollama.com/library/glm-ocr) — OCR multimodal e tags disponíveis.
