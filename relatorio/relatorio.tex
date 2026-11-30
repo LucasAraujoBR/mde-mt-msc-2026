@@ -403,7 +403,7 @@ A média esconde casos individuais frágeis. Na primeira execução, o OCR do mo
 
 \subsubsection{Notas atribuídas com a rubrica de demonstração}
 
-A Tabela~\ref{tab:notas} descreve as notas produzidas. Como a rubrica é de demonstração e não há notas de professores, esses números mostram apenas como cada caminho se comporta, não qual acerta.
+A Tabela~\ref{tab:notas} descreve as notas produzidas no benchmark, na escala de 0 a 10. A concordância dessas notas com as dos professores é analisada na Seção~\ref{sec:humanas}.
 
 \begin{table}[H]
 \centering
@@ -481,6 +481,145 @@ Modelo corretor & Direta & OCR modelo & Tesseract & Empate & Indeterminável \\
 
 Nos confrontos diretos da condição assistida, a correção direta venceu a correção via Tesseract com folga (150 a 77, 167 a 61 e 157 a 72, respectivamente para \modelo{qwen3-vl:2b}, \modelo{qwen3-vl:4b} e \modelo{qwen2.5vl:3b}), e o OCR do modelo também venceu o Tesseract (114 a 73, 129 a 95 e 147 a 80). Entre a correção direta e a mediada pelo OCR do modelo, o resultado foi equilibrado: 129 a 93, 120 a 107 e 107 a 111. O vencedor coincidiu entre as duas condições em 70,3\% a 75,6\% dos pares, concordância inflada pelo fato de que, na condição visual, o vencedor é quase sempre a opção A.
 
+\subsection{Concordância com as notas dos professores}
+\label{sec:humanas}
+
+\subsubsection{Concordância entre os dois professores}
+
+A primeira constatação é que os próprios professores concordam pouco entre si. Na amostra de 120 redações, a correlação entre os totais de r1 e r2 foi de 0,502 (Pearson) e 0,433 (Spearman), e a diferença absoluta média foi de 179,4 pontos em 1.000. O avaliador r2 foi em média 57,9 pontos mais generoso (médias de 404,8 e 462,8), e 34\% das redações receberam notas que diferem em mais de 200 pontos. Por competência, a correlação de Spearman entre os professores variou de 0,316 (C1) a 0,483 (C2). A concordância foi maior no estrato difícil (Spearman de 0,574) que no representativo (0,332), provavelmente porque o estrato difícil tem notas mais dispersas (desvio-padrão de 236,5 contra 186,0), o que facilita ordenar as redações. Esses valores funcionam como teto prático para os modelos.
+
+Com 120 redações, o intervalo de confiança de 95\% de uma correlação de Spearman em torno de 0,43 vai aproximadamente de 0,27 a 0,57. Diferenças de poucos centésimos entre configurações, portanto, não devem ser lidas como superioridade.
+
+\subsubsection{Notas da rubrica de demonstração}
+
+A Tabela~\ref{tab:humanas-demo} compara as notas do benchmark, multiplicadas por 100, com a nota final dos professores. Cada redação tem a média das duas repetições.
+
+\begin{table}[H]
+\centering
+\caption{Concordância das notas da rubrica de demonstração ($\times$100) com a nota final dos professores (120 redações)}
+\label{tab:humanas-demo}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll cccccc}
+\toprule
+Modelo & Caminho & Pearson & Spearman & MAE & Viés & DP prev. & Spearman rep. \\
+\midrule
+Professores (r2 e r1) & -- & 0,502 & 0,433 & 179,4 & +57,9 & 229,2 & -- \\
+\midrule
+\modelo{qwen3-vl:2b} & Direta & 0,207 & 0,181 & 326,3 & +322,5 & 48,3 & 0,882 \\
+ & OCR modelo & 0,271 & 0,297 & 196,0 & $-$8,5 & 198,8 & 0,969 \\
+ & Tesseract & $-$0,044 & $-$0,036 & 303,6 & $-$239,6 & 148,7 & 0,955 \\
+\midrule
+\modelo{qwen3-vl:4b} & Direta & 0,440 & 0,412 & 178,8 & +135,4 & 73,7 & 0,947 \\
+ & OCR modelo & 0,344 & 0,376 & 173,7 & $-$65,1 & 164,7 & 0,997 \\
+ & Tesseract & $-$0,019 & $-$0,073 & 412,5 & $-$398,8 & 124,8 & 1,000 \\
+\midrule
+\modelo{qwen2.5vl:3b} & Direta & \textbf{0,584} & \textbf{0,545} & 243,4 & +236,6 & 61,0 & 0,879 \\
+ & OCR modelo & 0,252 & 0,309 & 223,7 & +158,9 & 173,6 & 0,985 \\
+ & Tesseract & 0,045 & 0,027 & 346,5 & $-$305,0 & 177,7 & 0,976 \\
+\bottomrule
+\end{tabular}
+\fonte{O autor, 2026. Viés: nota automática menos nota humana. DP prev.: desvio-padrão das notas previstas. Spearman rep.: correlação entre as duas repetições.}
+\end{table}
+
+Mesmo com uma rubrica genérica de três critérios, a correção direta pelo \modelo{qwen2.5vl:3b} ordenou as redações com Spearman de 0,545, e a do \modelo{qwen3-vl:4b} com 0,412, valores comparáveis à concordância entre os professores. Ambas, porém, superestimam as notas (viés de +237 e +135 pontos) e as comprimem num intervalo estreito (desvio-padrão de 61 e 74, contra 229 dos professores). A correção direta pelo \modelo{qwen3-vl:2b} praticamente não discriminou as redações (Spearman de 0,181). Os caminhos pela transcrição do modelo ficaram entre 0,297 e 0,376, com menor viés, e o caminho pelo Tesseract não teve nenhuma correlação com as notas humanas.
+
+\subsubsection{Notas da rubrica do ENEM}
+
+A Tabela~\ref{tab:humanas-enem} e a Figura~\ref{fig:spearman} apresentam a reavaliação com a rubrica das competências do ENEM, descrita na Seção~\ref{sec:regrade}.
+
+\begin{table}[H]
+\centering
+\caption{Concordância das notas da rubrica do ENEM com a nota final dos professores (120 redações, uma repetição)}
+\label{tab:humanas-enem}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll cccccc}
+\toprule
+Modelo & Caminho & Pearson & Spearman & MAE & RMSE & Viés & DP prev. \\
+\midrule
+Professores (r2 e r1) & -- & 0,502 & 0,433 & 179,4 & 240,3 & +57,9 & 229,2 \\
+\midrule
+\modelo{qwen3-vl:2b} & Direta & 0,085 & 0,132 & 356,2 & 409,0 & +354,9 & 42,8 \\
+ & OCR modelo & 0,360 & 0,362 & 187,6 & 246,2 & $-$74,1 & 215,2 \\
+ & Tesseract & 0,054 & $-$0,011 & 406,5 & 459,1 & $-$380,1 & 171,2 \\
+\midrule
+\modelo{qwen3-vl:4b} & Direta & \textbf{0,483} & \textbf{0,428} & \textbf{157,8} & \textbf{188,3} & $-$63,5 & 99,7 \\
+ & OCR modelo & 0,374 & 0,398 & 250,2 & 291,6 & $-$220,6 & 112,8 \\
+ & Tesseract & $-$0,017 & $-$0,050 & 412,1 & 463,0 & $-$409,1 & 74,3 \\
+\midrule
+\modelo{qwen2.5vl:3b} & Direta & 0,435 & 0,408 & 432,5 & 469,9 & +432,5 & 111,0 \\
+ & OCR modelo & 0,351 & 0,349 & 238,4 & 300,0 & +1,6 & 305,1 \\
+ & Tesseract & $-$0,041 & $-$0,057 & 427,5 & 473,3 & $-$403,1 & 135,7 \\
+\bottomrule
+\end{tabular}
+\fonte{O autor, 2026.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{Correlação de Spearman com a nota final dos professores, rubrica do ENEM}
+\label{fig:spearman}
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=0.92\textwidth,
+  height=6.2cm,
+  bar width=13pt,
+  ymin=-0.15, ymax=0.6,
+  ylabel={Spearman},
+  symbolic x coords={q2b,q4b,q25}, xticklabels={qwen3-vl:2b,qwen3-vl:4b,qwen2.5vl:3b},
+  xtick=data,
+  x tick label style={font=\small\ttfamily},
+  enlarge x limits=0.25,
+  legend style={at={(0.5,-0.18)},anchor=north,legend columns=3,font=\small,draw=none},
+  nodes near coords,
+  nodes near coords style={font=\tiny,/pgf/number format/fixed,/pgf/number format/precision=2,/pgf/number format/fixed zerofill},
+  ymajorgrids, grid style={gray!25},
+  extra y ticks={0.433}, extra y tick labels={}, extra y tick style={grid=major,grid style={dashed,black!70,thick}},
+]
+\addplot[fill=blue!55,draw=blue!70] coordinates {(q2b,0.132) (q4b,0.428) (q25,0.408)};
+\addplot[fill=orange!65,draw=orange!80] coordinates {(q2b,0.362) (q4b,0.398) (q25,0.349)};
+\addplot[fill=gray!55,draw=gray!70] coordinates {(q2b,-0.011) (q4b,-0.050) (q25,-0.057)};
+\legend{Direta, OCR modelo, Tesseract}
+\end{axis}
+\end{tikzpicture}
+\fonte{O autor, 2026. A linha tracejada marca a concordância entre os dois professores (0,433).}
+\end{figure}
+
+A correção direta pelo \modelo{qwen3-vl:4b} foi a única configuração que acertou ao mesmo tempo a ordem e a escala das notas: Spearman de 0,428, praticamente igual ao dos professores entre si, MAE de 157,8 pontos, menor que a diferença média entre os dois professores (179,4), e viés de apenas $-$63,5 pontos. A rubrica do ENEM também reduziu o viés desse modelo, que na rubrica de demonstração era de +135. O \modelo{qwen2.5vl:3b} manteve boa ordenação (0,408), mas atribuiu notas muito altas (média de 866 contra 434 dos professores), o que eleva o MAE a 432,5; uma calibração linear simples poderia corrigir esse deslocamento. O \modelo{qwen3-vl:2b} continuou sem discriminar as redações na correção direta (desvio-padrão de 42,8 e Spearman de 0,132).
+
+Na correção pela transcrição do modelo, os três corretores ficaram entre 0,349 e 0,398 de Spearman, mais próximos entre si que na correção direta. Nesse caminho o \modelo{qwen3-vl:2b}, melhor transcritor, teve o menor MAE (187,6), e o \modelo{qwen2.5vl:3b} teve viés quase nulo (+1,6), mas com dispersão maior que a dos professores (305,1). No caminho pelo Tesseract, a rubrica orienta dar nota zero a textos insuficientes, e foi isso que os modelos fizeram: entre 107 e 114 das 120 redações receberam zero, e todas as 40 do estrato difícil. A correlação com as notas humanas foi nula.
+
+A Tabela~\ref{tab:competencias} mostra a correlação por competência.
+
+\begin{table}[H]
+\centering
+\caption{Correlação de Spearman por competência do ENEM com a média dos professores}
+\label{tab:competencias}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll ccccc}
+\toprule
+Modelo & Caminho & C1 & C2 & C3 & C4 & C5 \\
+\midrule
+Professores (r2 e r1) & -- & 0,316 & 0,483 & 0,401 & 0,412 & 0,470 \\
+\midrule
+\modelo{qwen3-vl:2b} & Direta & $-$0,019 & $-$0,017 & 0,009 & 0,002 & 0,135 \\
+ & OCR modelo & 0,292 & 0,375 & 0,385 & 0,366 & 0,162 \\
+\modelo{qwen3-vl:4b} & Direta & 0,343 & 0,358 & 0,408 & 0,368 & \textbf{0,479} \\
+ & OCR modelo & 0,345 & 0,353 & 0,393 & 0,315 & 0,388 \\
+\modelo{qwen2.5vl:3b} & Direta & 0,337 & 0,383 & \textbf{0,425} & \textbf{0,412} & 0,334 \\
+ & OCR modelo & 0,297 & 0,314 & 0,347 & 0,285 & 0,421 \\
+\bottomrule
+\end{tabular}
+\fonte{O autor, 2026.}
+\end{table}
+
+Nas competências C1 (norma escrita), C3, C4 e C5, as melhores configurações alcançaram ou superaram a concordância entre os professores. Em C1, que depende de ler ortografia e acentuação, os modelos até superam os professores (0,34 contra 0,32), embora com correlações baixas para todos. A competência C2 (compreensão do tema e repertório) foi a de maior distância entre modelos e professores. A correção direta pelo \modelo{qwen3-vl:4b} se destacou em C5, proposta de intervenção, o critério mais estruturado da rubrica.
+
+Por estrato, a correção direta pelo \modelo{qwen3-vl:4b} teve Spearman de 0,549 no estrato difícil e 0,382 no representativo, acompanhando o padrão observado entre os professores (0,574 e 0,332). Ou seja, as redações que mais falharam no OCR não foram as mais difíceis de corrigir pela imagem.
+
 % ---------------------------------------------------------------------------
 % 5 Discussão
 % ---------------------------------------------------------------------------
@@ -491,15 +630,23 @@ O resultado mais robusto do trabalho diz respeito à leitura dos manuscritos. Em
 
 A superioridade do \modelo{qwen3-vl:2b} sobre o \modelo{qwen3-vl:4b} na transcrição contraria a expectativa de que modelos maiores leiam melhor. Uma hipótese, ainda não verificada, é que o modelo maior normalize ou reescreva mais o texto, corrigindo desvios do estudante ou completando trechos, o que aumenta o CER contra uma referência que preserva os erros originais. A inspeção qualitativa das transcrições e a classificação automática de saídas (vazia, truncada, laço, alucinada) disponível na pipeline são o caminho para testar essa hipótese.
 
-As notas mostram que os caminhos não são intercambiáveis: a correção direta tende a notas altas e homogêneas, e a correção pela transcrição tende a notas mais baixas e variadas. Sem notas de professores, não é possível dizer qual comportamento está mais próximo da avaliação humana; uma distribuição concentrada pode refletir tanto uma turma homogênea quanto um corretor pouco discriminativo. A alta estabilidade entre repetições, por sua vez, é esperada com temperatura zero e não indica validade.
+A comparação com os professores responde à pergunta central do trabalho. Separar a leitura da avaliação não tornou a correção mais próxima dos professores: a correção direta da imagem pelo \modelo{qwen3-vl:4b} foi a configuração mais próxima dos professores, tanto na ordem quanto na escala das notas. A correção mediada pela transcrição do modelo ficou pouco atrás na ordenação e foi mais homogênea entre os modelos, o que a torna a opção mais previsível quando não se sabe qual modelo usar. O caminho pelo Tesseract, por sua vez, é inviável para manuscritos: a transcrição ruidosa faz o corretor zerar redações legíveis.
+
+O tamanho do modelo importou mais para corrigir do que para ler. O \modelo{qwen3-vl:2b}, melhor transcritor, foi o pior corretor direto e deu quase a mesma nota a todas as redações; o \modelo{qwen3-vl:4b}, pior transcritor dos três, foi o melhor corretor direto. Isso sugere que avaliar argumentação exige uma capacidade que o modelo menor não tem, e que a melhor combinação pode ser heterogênea: o modelo menor transcreve e um modelo maior corrige.
+
+Os modelos ordenaram as redações melhor do que acertaram a escala. As notas diretas de \modelo{qwen2.5vl:3b} e \modelo{qwen3-vl:2b} são deslocadas para cima em centenas de pontos e comprimidas num intervalo estreito. Para uso prático, isso indica a necessidade de calibrar as notas, por exemplo por uma regressão linear ajustada em parte das redações com nota humana, ou de incluir exemplos de redações corrigidas na instrução. A rubrica também importa: a passagem da rubrica genérica para a do ENEM reduziu o viés do \modelo{qwen3-vl:4b}, mas aumentou o do \modelo{qwen2.5vl:3b}.
+
+Por fim, a concordância entre os dois professores (Spearman de 0,43, com um terço das redações diferindo em mais de 200 pontos) limita o que se pode esperar de qualquer corretor automático. Com uma referência tão ruidosa, um modelo que alcança a concordância entre professores já se comporta como um terceiro avaliador. A alta estabilidade entre repetições, esperada com temperatura zero, indica apenas que o modelo é consistente, não que acerta.
 
 O juiz LLM ilustra os riscos de usar modelos como avaliadores. Na condição visual, o \modelo{gemma3:4b} praticamente ignorou o conteúdo e escolheu a primeira opção, mesmo instruído a não fazê-lo. A inversão sistemática da ordem foi o que permitiu detectar o problema; sem ela, os votos teriam sido lidos como preferência real. Com a transcrição humana, o juiz passou a discriminar e preferiu as avaliações baseadas em leituras melhores, o que é coerente com os resultados de CER. Ainda assim, nessa condição o juiz tem acesso à referência de leitura, o que favorece caminhos cuja justificativa se alinha a ela, e o viés de posição continua presente em cerca de três quartos das escolhas.
 
 \subsection{Limitações}
 
 \begin{itemize}
-  \item Não há notas de professores; a pergunta central, qual caminho concorda mais com a avaliação humana, permanece sem resposta.
-  \item A rubrica usada é de demonstração, genérica e diferente dos critérios reais de correção, como as competências do ENEM.
+  \item A comparação com os professores usa 120 redações; com esse tamanho, o intervalo de confiança de uma correlação em torno de 0,43 tem cerca de $\pm$0,15, e as diferenças entre as melhores configurações não são estatisticamente distinguíveis.
+  \item A referência humana é ruidosa: os dois professores concordam pouco entre si, e a média de duas notas divergentes é uma referência imperfeita.
+  \item A reavaliação com a rubrica do ENEM teve uma única repetição, e a instrução descreve as competências de forma resumida, sem as grades oficiais de correção nem exemplos de redações corrigidas.
+  \item O juiz LLM julgou as avaliações da rubrica de demonstração; seus votos não foram comparados às notas humanas.
   \item O benchmark usa 120 das 764 imagens, com um terço de casos difíceis selecionados a partir de falhas anteriores; os resultados do estrato representativo são os que estimam o conjunto inteiro.
   \item Toda a inferência rodou em CPU, o que tornou as execuções longas (a etapa do juiz levou cerca de 14 horas por modelo) e torna os tempos específicos desta máquina.
   \item O CER compara o texto inteiro, incluindo cabeçalho, e a referência preserva erros do estudante; transcritores que normalizam o texto são penalizados.
@@ -519,8 +666,11 @@ Este trabalho construiu e executou uma pipeline local e reprodutível para compa
   \item os modelos visuais locais transcrevem manuscritos muito melhor que o Tesseract (CER de 0,156 a 0,320, contra 0,672), e a transcrição ruidosa do Tesseract contamina a nota atribuída a partir dela;
   \item entre os modelos testados, o menor, \modelo{qwen3-vl:2b-instruct}, foi o melhor transcritor, enquanto o \modelo{qwen2.5vl:3b} foi o mais rápido no caminho por transcrição;
   \item o juiz LLM só produziu votos informativos quando recebeu a transcrição humana; na condição visual, seu viés de posição anulou a comparação;
-  \item a comparação das notas com a avaliação humana está preparada, mas depende das notas dos professores.
+  \item comparadas às notas de dois professores na escala do ENEM, a correção direta da imagem pelo \modelo{qwen3-vl:4b-instruct} com a rubrica das competências alcançou Spearman de 0,43 e MAE de 158 pontos, o mesmo nível de concordância dos professores entre si; a correção pela transcrição do modelo ficou entre 0,35 e 0,40 nos três modelos, e a correção pela transcrição do Tesseract não teve correlação com as notas humanas;
+  \item os modelos ordenam as redações melhor do que acertam a escala: parte das configurações superestima as notas em centenas de pontos e as comprime, o que exige calibração antes de qualquer uso prático.
 \end{enumerate}
+
+Em resumo, para redações manuscritas e modelos locais pequenos, a correção direta da imagem por um modelo de 4 bilhões de parâmetros foi a melhor opção encontrada, e o modelo de 2 bilhões de parâmetros é mais útil como transcritor do que como corretor.
 
 \subsection{Trabalhos futuros}
 
@@ -529,7 +679,8 @@ Alguns pontos planejados ficaram fora do escopo desta etapa e são deixados como
 \begin{itemize}
   \item \textbf{Novo transcritor especializado.} Testar o Surya OCR 2.5 (DATALAB, [20--]), modelo de OCR de documentos disponível no Hugging Face, como quarto transcritor. Como ele não é distribuído pelo Ollama, exigirá um serviço próprio na pipeline. A comparação com os modelos Qwen e com o Tesseract usará a mesma amostra fixa e as mesmas métricas (CER, WER e similaridade).
   \item \textbf{Continuidade do benchmark com os modelos Qwen.} Prosseguir o benchmark apenas com os modelos Qwen apresentados ao orientador: \modelo{qwen3-vl:2b-instruct}, \modelo{qwen3-vl:4b-instruct} e \modelo{qwen2.5vl:3b}. O \modelo{qwen3-vl:8b-instruct} e os demais candidatos levantados no início do projeto não serão levados adiante nesta linha.
-  \item \textbf{Notas humanas.} O orientador ficou de enviar as notas atribuídas pelos professores. Com elas e com a rubrica real, será gerado o arquivo \texttt{notas\_\allowbreak humanas.csv} e executado o modo de estudo, calculando correlação, ICC, MAE, RMSE, viés e Bland--Altman por caminho e por modelo. Essa é a etapa que responderá à pergunta central do trabalho.
+  \item \textbf{Aprofundar a comparação com as notas humanas.} Calcular ICC e análise de Bland--Altman, repetir a correção com a rubrica do ENEM para medir sua estabilidade, estender a comparação às 763 redações com nota e testar a calibração das notas (por exemplo, regressão linear ajustada em parte das redações) e a inclusão de redações corrigidas como exemplos na instrução.
+  \item \textbf{Combinação de modelos.} Testar a transcrição pelo \modelo{qwen3-vl:2b}, melhor transcritor, seguida da correção textual pelo \modelo{qwen3-vl:4b}, melhor corretor.
   \item \textbf{Ajuste de modelos e parâmetros.} Continuar ajustando os modelos e testando novos parâmetros de geração, como temperatura, penalidade de repetição, limite de tokens de saída, tamanho de contexto e resolução máxima da imagem, e medir seu efeito sobre CER, laços de repetição, tempo e estabilidade das notas. Inclui inspecionar qualitativamente as transcrições para entender por que o \modelo{qwen3-vl:4b} erra mais que o modelo menor.
   \item \textbf{Ajuste do juiz.} Revisar o protocolo do juiz LLM para reduzir o viés de posição observado, por exemplo testando outro modelo juiz, outra formulação da instrução ou a exigência de concordância nas duas ordens A/B antes de contar um voto.
   \item \textbf{Reprocessamento das chamadas com erro.} Ajustar e reprocessar as chamadas que falharam no processamento, que nesta etapa foram registradas, mas não recuperadas: as 11 paradas por comprimento no OCR do benchmark (7 no \modelo{qwen3-vl:2b} e 2 em cada um dos demais modelos) e as 13 falhas restantes do piloto das imagens difíceis.
@@ -613,6 +764,20 @@ ZHENG, L. \textit{et al.} Judging LLM-as-a-judge with MT-Bench and Chatbot Arena
 
 \vspace{6pt}
 \noindent\textbf{Rubrica de demonstração.} ``Rubrica de demonstração, sem validade para o estudo: atribua de 0 a 10 considerando adequação ao tema, clareza e coerência do texto.''
+
+\vspace{6pt}
+\noindent\textbf{Reavaliação com a rubrica do ENEM.} ``Avalie a redação conforme a rubrica. Use somente o conteúdo fornecido; não infira trechos ausentes ou ilegíveis. Atribua um nível a cada competência e uma justificativa breve ligada aos critérios. Responda somente no JSON do esquema.'' Seguem a rubrica, o tema da proposta e, nos caminhos por transcrição, o texto transcrito; na correção direta, a instrução informa que a redação está na imagem e que ela não deve ser transcrita. A rubrica é:
+
+\begin{quote}
+Redação dissertativo-argumentativa avaliada pelas cinco competências do ENEM. Cada competência recebe um destes níveis: 0, 40, 80, 120, 160 ou 200.
+c1: domínio da modalidade escrita formal da língua portuguesa (gramática, ortografia, acentuação, pontuação, escolha de registro).
+c2: compreensão da proposta e desenvolvimento do tema, com repertório de diversas áreas do conhecimento, dentro da estrutura do texto dissertativo-argumentativo em prosa.
+c3: seleção, relação, organização e interpretação de informações, fatos, opiniões e argumentos em defesa de um ponto de vista.
+c4: conhecimento dos mecanismos linguísticos necessários para a construção da argumentação (coesão entre frases e parágrafos, conectivos, referenciação).
+c5: proposta de intervenção para o problema abordado, detalhada (agente, ação, meio, efeito) e respeitando os direitos humanos.
+Níveis: 200 excelente; 160 bom; 120 mediano; 80 insuficiente; 40 precário; 0 ausente ou não atende.
+Fuga total ao tema, texto que não é dissertativo-argumentativo ou texto insuficiente recebe 0 em todas as competências.
+\end{quote}
 \end{singlespace}
 
 \secaosemnumero{APÊNDICE B -- REPRODUÇÃO DOS EXPERIMENTOS}
@@ -634,12 +799,20 @@ utils/run_benchmark.sh
 # Retomar a etapa do juiz, ignorando chamadas que falharam
 utils/run_all.sh --from judge --skip-failed
 
-# Estudo real, com notas humanas e rubrica
-docker compose run --rm pipeline --real \
-    --rubric "Critérios reais de correção" --run-name estudo_01
+# Reavaliação com a rubrica do ENEM (retomável)
+docker compose run --rm -v ./pipeline:/app/pipeline:ro \
+    --entrypoint python pipeline -m pipeline.regrade \
+    /workspace/output/bench_qwen3-vl_2b-instruct \
+    /workspace/output/bench_qwen2_5vl_3b \
+    /workspace/output/bench_qwen3-vl_4b-instruct
+
+# Comparação com as notas dos professores
+# (sem --enem: notas da rubrica de demonstração)
+docker compose run --rm -v .:/workspace --entrypoint python \
+    pipeline /workspace/utils/compare_human_grades.py --enem
 \end{verbatim}
 
-\sloppy\noindent Os resultados ficam em \texttt{data/\allowbreak experiments/\allowbreak pipeline/\allowbreak <execução>/} (\texttt{config.json}, \texttt{predictions.jsonl}, \texttt{judge.jsonl}, \texttt{human\_metrics.json}, \texttt{inspecao\_ocr.csv} e \texttt{summary.json}). A comparação entre modelos é gerada por \texttt{python -m pipeline.compare} em \texttt{benchmark\_comparacao.csv} e \texttt{.md}.
+\sloppy\noindent Os resultados ficam em \texttt{data/\allowbreak experiments/\allowbreak pipeline/\allowbreak <execução>/} (\texttt{config.json}, \texttt{predictions.jsonl}, \texttt{judge.jsonl}, \texttt{human\_metrics.json}, \texttt{inspecao\_ocr.csv} e \texttt{summary.json}). A comparação entre modelos é gerada por \texttt{python -m pipeline.compare} em \texttt{benchmark\_comparacao.csv} e \texttt{.md}. A reavaliação grava \texttt{regrade\_enem.jsonl} em cada execução do benchmark, e a comparação com os professores gera \texttt{notas\_\allowbreak humanas\_\allowbreak comparacao.csv} e \texttt{notas\_\allowbreak humanas\_\allowbreak comparacao\_\allowbreak enem.csv}, com as versões em Markdown.
 \end{singlespace}
 
 \end{document}
