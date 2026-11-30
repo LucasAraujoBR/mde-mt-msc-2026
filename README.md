@@ -10,7 +10,7 @@ O projeto compara três caminhos para corrigir automaticamente respostas manuscr
 2. transcrever a imagem com um modelo visual e atribuir a nota usando apenas a transcrição;
 3. transcrever a imagem com OCR clássico (Tesseract) e atribuir a nota usando apenas a transcrição.
 
-As transcrições geradas são comparadas ao texto humano validado em `words.csv`. As notas serão comparadas às notas de avaliadores humanos quando `data/notas_humanas.csv` estiver disponível. A análise também considera o juiz LLM em condições visual e assistida pela transcrição validada.
+As transcrições geradas são comparadas ao texto humano validado em `words.csv`. As notas são comparadas às de dois avaliadores humanos, que corrigiram as redações com a rubrica do ENEM (`data/Redacoes_notas_completo.xlsx`). A análise também considera o juiz LLM em condições visual e assistida pela transcrição validada.
 
 ## Dados disponíveis
 
@@ -18,11 +18,12 @@ O diretório `data/` contém:
 
 - imagens JPEG organizadas por lote em `data/Lote=*/imgs/`;
 - transcrições humanas validadas em `data/words.csv`;
-- uma versão em planilha das transcrições em `data/words.xlsx`.
+- uma versão em planilha das transcrições em `data/words.xlsx`;
+- as notas humanas em `data/Redacoes_notas_completo.xlsx`.
 
 Na inspeção inicial, foram encontradas 764 imagens e 975 transcrições. Todas as imagens disponíveis possuem uma transcrição correspondente. Também existem 211 transcrições de lotes que não estão presentes no conjunto atual de imagens.
 
-As notas dos avaliadores humanos ainda precisam ser adicionadas ao projeto. Elas deverão ser associadas a cada resposta por meio da chave formada por `lote` e `image_id`.
+As notas humanas seguem a escala do ENEM: cinco competências de 0 a 200 cada, total de 0 a 1000. Cada redação foi corrigida por dois avaliadores (`r1_*` e `r2_*`); `nota_final` é a média dos dois. A associação com as imagens usa `lote_id` e `img_id`. O par `Lote=19/9` aparece duas vezes, com a mesma `nota_final`.
 
 ## Estrutura do projeto
 
@@ -32,6 +33,7 @@ As notas dos avaliadores humanos ainda precisam ser adicionadas ao projeto. Elas
 │   ├── Lote=*/imgs/*.jpeg
 │   ├── words.csv
 │   ├── words.xlsx
+│   ├── Redacoes_notas_completo.xlsx
 │   ├── notas_sinteticas_demo.csv
 │   ├── benchmark_amostra.csv
 │   └── amostra_piloto_falhas.csv
@@ -45,11 +47,13 @@ As notas dos avaliadores humanos ainda precisam ser adicionadas ao projeto. Elas
 │   ├── validators/
 │   ├── main.py
 │   ├── compare.py
-│   └── inspect_run.py
+│   ├── inspect_run.py
+│   └── regrade.py
 ├── utils/
 │   ├── build_benchmark_sample.py
 │   ├── run_benchmark.sh
-│   └── run_all.sh
+│   ├── run_all.sh
+│   └── compare_human_grades.py
 ├── slide/
 ├── compose.yaml
 ├── compose.gpu.yaml
@@ -187,7 +191,34 @@ Na condição `visual`, o juiz escolhe a resposta apresentada na posição A em 
 
 Na condição `assistido_transcricao`, o juiz discrimina. Ele prefere `model_ocr` ao Tesseract (129–147 contra 73–95 votos, conforme o modelo corretor) e `direct_multimodal` ao Tesseract (150–167 contra 61–77). Os votos entre `direct_multimodal` e `model_ocr` ficam próximos do empate. A concordância entre as duas condições fica entre 70% e 76%.
 
-As notas ainda usam a rubrica de demonstração, então nenhum resultado acima mede a qualidade da correção.
+### Notas comparadas às dos avaliadores humanos (rubrica ENEM)
+
+As notas do benchmark original usaram uma rubrica de demonstração (0 a 10). Para compará-las às notas humanas, `pipeline.regrade` refez apenas a etapa de correção com as cinco competências do ENEM e o tema de cada redação. As abordagens `model_ocr` e `tesseract_ocr` reaproveitaram as transcrições já gravadas; `direct_multimodal` reenviou a imagem. Foi feita uma repetição por modelo nas 120 imagens da amostra, com 1.075 chamadas e nenhum erro.
+
+A referência é a `nota_final` humana. A primeira linha compara um avaliador com o outro e mostra quanto dois humanos concordam entre si.
+
+| Corretor | Abordagem | Spearman | MAE | Viés |
+|---|---|---|---|---|
+| Avaliador 1 × avaliador 2 | — | 0,43 | 179 | +58 |
+| `qwen3-vl:4b-instruct` | `direct_multimodal` | **0,43** | **158** | −63 |
+| `qwen2.5vl:3b` | `direct_multimodal` | 0,41 | 433 | +433 |
+| `qwen3-vl:4b-instruct` | `model_ocr` | 0,40 | 250 | −221 |
+| `qwen3-vl:2b-instruct` | `model_ocr` | 0,36 | 188 | −74 |
+| `qwen2.5vl:3b` | `model_ocr` | 0,35 | 238 | **+2** |
+| `qwen3-vl:2b-instruct` | `direct_multimodal` | 0,13 | 356 | +355 |
+| Todos os modelos | `tesseract_ocr` | ≈ 0 | 406–427 | ≈ −400 |
+
+MAE e viés estão na escala de 0 a 1000. A `nota_final` humana tem média de 434 e desvio-padrão de 203 nessa amostra.
+
+Principais conclusões:
+
+- O `qwen3-vl:4b-instruct` corrigindo pela imagem é a melhor configuração: ordena as redações tanto quanto um avaliador concorda com o outro e tem o menor erro médio. Na competência 5 (proposta de intervenção), chega a ρ 0,48, contra 0,47 entre os humanos.
+- O `qwen2.5vl:3b` pela imagem ordena bem, mas dá notas muito altas. Uma calibração de escala poderia corrigir o viés sem mudar a ordenação.
+- Com a transcrição do próprio modelo, os três ficam entre ρ 0,35 e 0,40; o `qwen2.5vl:3b` acerta a média humana.
+- O `qwen3-vl:2b-instruct` pela imagem dá quase a mesma nota para todas as redações (desvio-padrão de 43).
+- O Tesseract não serve para dar nota: a transcrição ilegível leva a notas perto de zero.
+
+Os resultados vêm de uma repetição em 120 imagens, e a concordância entre os próprios avaliadores é baixa. Diferenças de poucos centésimos entre modelos não são significativas. Na mesma comparação com a rubrica de demonstração, o `qwen3-vl:4b-instruct` pela imagem tinha ρ 0,41 e viés de +135; com a rubrica ENEM, o viés caiu para −63.
 
 ### Como reproduzir
 
@@ -198,9 +229,20 @@ utils/run_all.sh --from judge --skip-failed   # retoma apenas a etapa do juiz
 
 Use `--gpu` quando houver GPU NVIDIA. A comparação fica em `data/experiments/pipeline/benchmark_comparacao.md`; os votos do juiz ficam em `judge_vote_counts`, no `summary.json` de cada `bench_*`.
 
+A reavaliação com a rubrica ENEM e a comparação com as notas humanas rodam sobre os resultados do benchmark, sem refazer o OCR:
+
+```bash
+export MSYS_NO_PATHCONV=1   # só no Git Bash do Windows
+docker compose run --rm --no-deps -v ./pipeline:/app/pipeline:ro --entrypoint python pipeline   -m pipeline.regrade /workspace/output/bench_qwen3-vl_2b-instruct /workspace/output/bench_qwen2_5vl_3b   /workspace/output/bench_qwen3-vl_4b-instruct
+docker run --rm -v "$PWD:/workspace" -w /workspace --entrypoint python mde-mt-pipeline:latest   utils/compare_human_grades.py --enem
+```
+
+A reavaliação leva cerca de 11 horas em CPU e grava `regrade_enem.jsonl` em cada `bench_*`, retomando de onde parou. A tabela completa, por estrato e por competência, fica em `data/experiments/pipeline/notas_humanas_comparacao_enem.md`.
+
 ## Próximos passos
 
-- Incluir as notas humanas (`data/notas_humanas.csv`) e a rubrica real, para medir a concordância das notas.
+- Calibrar a escala das notas pela imagem (sobretudo do `qwen2.5vl:3b`) e repetir a reavaliação ENEM com duas repetições.
+- Estender a comparação com as notas humanas às 764 redações, a partir do melhor modelo.
 - Corrigir o viés de posição do juiz na condição visual (por exemplo, alternar a ordem A/B e exigir consistência) ou trocar o modelo juiz.
 - Reduzir os loops restantes do `qwen3-vl:2b-instruct` e testar novos parâmetros de decodificação.
 - Avaliar o [Surya OCR](https://huggingface.co/datalab-to/surya-ocr-2.5) como alternativa de OCR em uma rodada posterior.
